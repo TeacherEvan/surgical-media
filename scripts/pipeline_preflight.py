@@ -7,8 +7,10 @@ Turns the prose parts of the v3.0.0 pipeline into code:
   (locked format, style preset, archetype, cadence, intro/outro contract);
 * board mode checks a storyboard against that intake — schema validity, format,
   style/platform blocks, topic-matched intro and outro, duration cap, a
-  sourced research brief (originality gate), and the image-first
-  ``subject_imagery`` gate (the subject must appear on screen).
+  sourced research brief (originality gate), the image-first
+  ``subject_imagery`` gate (the subject must appear on screen), and, when
+  ``--manifest`` is passed, the ``plate_relevance`` gate (every plate was
+  fetched for the beat it appears in).
 
 Stdlib-only. Exit 0 = pass, 2 = bad invocation, 3 = a check failed.
 
@@ -31,6 +33,7 @@ _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 
+import relevance_gate
 import storyboard
 
 STYLE_SPECS: dict[str, dict[str, Any]] = {
@@ -366,9 +369,17 @@ def check_subject_imagery(
 
 
 def check_board(
-    board: dict[str, Any], intake: dict[str, Any], brief: dict[str, Any]
+    board: dict[str, Any],
+    intake: dict[str, Any],
+    brief: dict[str, Any],
+    manifest: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run every structure check; return a JSON-serialisable report."""
+    """Run every structure check; return a JSON-serialisable report.
+
+    ``manifest`` is optional for backwards compatibility. When supplied, the
+    ``plate_relevance`` check proves each wired plate was fetched for the beat
+    it appears in — coverage alone cannot catch off-topic round-robin wires.
+    """
     checks: list[dict[str, Any]] = []
 
     def add(name: str, ok: bool, detail: str = "") -> None:
@@ -426,6 +437,19 @@ def check_board(
     imagery_ok, imagery_detail = check_subject_imagery(board, brief)
     add("subject_imagery", imagery_ok, imagery_detail)
 
+    if manifest is not None:
+        relevance = relevance_gate.audit(board, manifest)
+        bad = [i for i in relevance["issues"] if i["reason"] == "off_topic_plate"]
+        add(
+            "plate_relevance",
+            relevance["ok"],
+            (
+                f"{len(relevance['scenes'])} beats checked; "
+                f"{len(relevance['issues'])} issue(s)"
+                + (": " + ", ".join(i["scene_id"] for i in bad[:4]) if bad else "")
+            ),
+        )
+
     ok = all(c["ok"] for c in checks)
     return {
         "ok": ok,
@@ -453,6 +477,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--board", type=Path)
     parser.add_argument("--intake", type=Path)
     parser.add_argument("--brief", type=Path)
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="Asset manifest; enables the plate_relevance check (strongly recommended)",
+    )
     parser.add_argument("--json", dest="json_path", type=Path)
     args = parser.parse_args(argv)
 
@@ -477,7 +506,8 @@ def main(argv: list[str] | None = None) -> int:
         board = _load_json(args.board)
         intake = _load_json(args.intake)
         brief = _load_json(args.brief)
-        report = check_board(board, intake, brief)
+        manifest = _load_json(args.manifest) if args.manifest is not None else None
+        report = check_board(board, intake, brief, manifest)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         print(f"pipeline_preflight: {exc}", file=sys.stderr)
         return 2

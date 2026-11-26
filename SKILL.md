@@ -40,6 +40,18 @@ Named real people require authentic photos (Wikimedia/Wikipedia/press rooms), ne
 AI stand-ins without approval: `scripts/media_harvester.py`. Log outlet/headline/date/URL
 per claim; keep `credits.json` + `CREDITS.md` with AI-disclosure flags.
 
+**Beat-to-image relevance is mandatory — count targets never justify filler.**
+Every query must name the beat's actual subject (game, publisher, franchise, event),
+never a generic concept ("gaming", "controller", "arcade", "LAN party"). If a beat has
+no topic-specific licensed photography, use fewer plates and say so — do not pad with
+unrelated images. `fetch_scene_assets.py` records the query on each manifest entry;
+that provenance is what the gate checks. Before **any** render:
+`python3 scripts/relevance_gate.py --board board.json --manifest assets/manifest.json --report relevance.json`
+(`pipeline_preflight.py --manifest assets/manifest.json` runs the same check). It fails
+on untracked or off-topic plates. The old `subject_imagery` gate only proved that a
+scene had *an* image; round-robin wiring could show PlayStation controllers on a GTA VI
+beat and pass. Review a per-beat contact sheet before committing hours of render time.
+
 **User preference — maximise real imagery.** Always aim for a real licensed photo in
 **every** scene (100% coverage), not the 60% gate minimum. AI slop is rampant when
 real images are absent; procedural overlays are accents **on** photographs, never a

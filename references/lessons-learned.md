@@ -104,3 +104,19 @@ pills). Rule: **photograph first, boxless stroked text only.**
   `kinetic_captions` on top of the plate.
 - Inspect a contact sheet of all 16 thumbnails before rendering: a single black
   card is enough to make the whole piece feel like "AI slop" to the user.
+
+## 8. Relevance beats image count (hard-won)
+- A board can pass `subject_imagery` while every plate is off-topic: coverage is
+  not relevance. Generic queries ("video games", "gaming convention", "trophy")
+  then round-robined across beats produce controllers on a GTA VI story and
+  Geoffrey Rush on a PUBG story. That triggered a user meltdown and hours of
+  wasted rendering — do not repeat it.
+- Write one **subject-specific** `visual.query` per beat (game, publisher,
+  franchise, event), run `fetch_scene_assets.py`, then wire only plates whose
+  recorded `query` belongs to that beat.
+- Run `relevance_gate.py --board … --manifest …` (or `pipeline_preflight.py
+  --manifest …`) before rendering. It fails untracked plates and off-topic
+  provenance. Review a per-beat contact sheet before committing to a long render.
+- If a beat has no licensed topical photography, ship fewer plates. Never hit a
+  numeric image target with unrelated filler; the user explicitly prefers
+  relevance over count.
