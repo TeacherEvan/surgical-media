@@ -404,3 +404,43 @@ def test_hud_badge_and_source_tag_boxless_fill_none():
         )
     )
     assert before != after
+
+
+# ---------- image beat timing (narration↔visual sync) ----------
+
+
+def test_image_start_sec_delays_the_plate_until_its_beat(tmp_path):
+    plate = tmp_path / "plate.png"
+    Image.new("RGB", (64, 48), (180, 40, 40)).save(plate)
+    el = {
+        "type": "image",
+        "src": str(plate),
+        "box": [0, 0, W, H],
+        "fit": "contain",
+        "start_sec": 3.5,
+        "fade_in_sec": 0.45,
+    }
+    blank = _canvas().final().tobytes()
+
+    cv_before = _canvas()
+    render_element(cv_before, el, _ctx(t=0.2, local_time=1.0))
+    assert cv_before.final().tobytes() == blank, "image painted before its start_sec"
+
+    cv_after = _canvas()
+    render_element(cv_after, el, _ctx(t=0.5, local_time=4.0))
+    assert cv_after.final().tobytes() != blank, (
+        "image did not paint after its start_sec"
+    )
+
+
+def test_image_start_sec_defaults_to_zero_for_existing_boards(tmp_path):
+    plate = tmp_path / "plate.png"
+    Image.new("RGB", (64, 48), (40, 160, 90)).save(plate)
+    blank = _canvas().final().tobytes()
+    cv = _canvas()
+    render_element(
+        cv,
+        {"type": "image", "src": str(plate), "box": [0, 0, W, H], "fit": "contain"},
+        _ctx(t=0.2, local_time=0.01),
+    )
+    assert cv.final().tobytes() != blank

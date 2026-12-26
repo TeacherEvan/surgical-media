@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""Narration ↔ visual beat sync for surgical-media storyboards.
+
+Problem this fixes: after ``tts_align`` / ``style_apply`` a scene often carries
+one (or two) full-bleed plates across a whole multi-sentence paragraph, so the
+viewer stares at a single photo for 10–17 seconds while the narration runs on.
+This tool splits every scene's narration into sentence/clause beats using the
+word timings already in the board, gives **each beat its own image element**
+whose ``start_sec`` lands on the beat's first word, and pulls matching plates
+from the asset manifest (attribution included).
+
+The image renderer understands ``start_sec`` (delay in seconds) — it was added
+to ``scripts/elements/media.py`` alongside this tool.
+
+Usage:
+    python3 scripts/narration_visual_sync.py \
+        --board storyboard.styled.json --manifest assets/manifest.json \
+        --out storyboard.synced.json --report sync_report.json
+
+Options:
+    --max-beat 4.5   no visual may sit unchanged longer than this while words play
+    --min-beat 1.5   shorter beats are merged into their neighbour
+    --dry-run        print the plan, write nothing
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+JsonDict = dict[str, Any]
+
+SENTENCE_END = (".", "!", "?", "…")
+CLAUSE_END = (",", ";", ":", "—", "–")
+_STOP = {
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "that",
+    "this",
+    "were",
+    "was",
+    "has",
+    "have",
+    "had",
+    "are",
+    "but",
+    "not",
+    "you",
+    "your",
+    "his",
+    "her",
+    "they",
+    "their",
+    "its",
+    "our",
+    "out",
+    "over",
+    "into",
+    "after",
+    "before",
+    "about",
+    "more",
+    "than",
+    "then",
+    "also",
+    "will",
+    "would",
+    "could",
+    "should",
+    "said",
+    "says",
+    "one",
+    "two",
+    "three",
+    "new",
+    "now",
+    "who",
+    "what",
+    "when",
+    "where",
+    "while",
+    "there",
+    "here",
+    "been",
+    "being",
+    "just",
+    "like",
+    "how",
+    "why",
+}
+
+
+# ---------------------------------------------------------------------------
+# text helpers
+# ---------------------------------------------------------------------------
+def tokens(text: object) -> set[str]:
+    return set(re.findall(r"[a-z0-9]{3,}", str(text).lower())) - _STOP
+
+
+def clean_word(word: object) -> str:
+    return str(word).strip().strip("\"'“”‘’()[]").rstrip(",;:.")
+
+
+def _is_sentence_end(word: object) -> bool:
+    return str(word).strip().rstrip("\"'”’)]").endswith(SENTENCE_END)
+
+
+def _is_clause_end(word: object) -> bool:
+    return str(word).strip().rstrip("\"'”’)]").endswith(CLAUSE_END)
+
+
+def _split_long(words: list[JsonDict], max_beat: float) -> list[list[JsonDict]]:
+    """Split a run of words at clause punctuation when it exceeds max_beat."""
+    out: list[list[JsonDict]] = []
+    cur = list(words)
+    guard = 0
+    while cur and guard < 64:
+        guard += 1
+        span = float(cur[-1]["end"]) - float(cur[0]["start"])
+        if span <= max_beat or len(cur) < 4:
+            out.append(cur)
+            return out
+        mid = span / 2.0
+        cands = [
+            i for i, w in enumerate(cur[:-1], 1) if _is_clause_end(w.get("word", ""))
+        ]
+        if not cands:
+            cands = [len(cur) // 2]
+        pick = min(
+            cands,
+            key=lambda i: abs(
+                (float(cur[i - 1]["end"]) - float(cur[0]["start"])) - mid
+            ),
+        )
+        out.append(cur[:pick])
+        cur = cur[pick:]
+    if cur:
+        out.append(cur)
+    return out
+
+
+def split_beats(
+    words: list[JsonDict] | None,
+    duration: float,
+    max_beat: float = 4.5,
+    min_beat: float = 1.5,
+) -> list[JsonDict]:
+    """Turn timed words into visual beats {start, end, text}."""
+    good: list[JsonDict] = [
+        dict(w)
+        for w in (words or [])
+        if isinstance(w, dict) and "start" in w and "end" in w
+    ]
+    if not good:
+        return []
+    good.sort(key=lambda w: float(w["start"]))
+    sentences: list[list[JsonDict]] = []
+    cur: list[JsonDict] = []
+    for w in good:
+        cur.append(w)
+        if _is_sentence_end(w.get("word", "")):
+            sentences.append(cur)
+            cur = []
+    if cur:
+        sentences.append(cur)
+
+    chunks: list[list[JsonDict]] = []
+    for s in sentences:
+        chunks.extend(_split_long(s, max_beat))
+
+    beats: list[JsonDict] = []
+    for i, c in enumerate(chunks):
+        start = float(c[0]["start"])
+        end = (
+            float(chunks[i + 1][0]["start"])
+            if i + 1 < len(chunks)
+            else max(float(duration), float(c[-1]["end"]))
+        )
+        if end <= start:
+            end = start + 0.1
+        beats.append(
+            {
+                "start": round(start, 3),
+                "end": round(end, 3),
+                "text": " ".join(str(w.get("word", "")) for w in c),
+            }
+        )
+
+    merged: list[JsonDict] = []
+    for b in beats:
+        if (
+            merged
+            and (b["end"] - b["start"]) < min_beat
+            and (b["end"] - merged[-1]["start"]) <= max_beat
+        ):
+            merged[-1]["end"] = b["end"]
+            merged[-1]["text"] = merged[-1]["text"] + " " + b["text"]
+        else:
+            merged.append(b)
+    return merged
+
+
+def approx_words(narration: object, duration: float) -> list[JsonDict]:
+    """Equal-split pseudo word timings for boards without a words[] list."""
+    toks = str(narration).split()
+    if not toks or duration <= 0:
+        return []
+    per = float(duration) / len(toks)
+    return [
+        {"word": t, "start": round(i * per, 3), "end": round((i + 1) * per, 3)}
+        for i, t in enumerate(toks)
+    ]
+
+
+def beats_from_text(
+    narration: str, duration: float, max_beat: float = 4.5, min_beat: float = 1.5
+) -> list[JsonDict]:
+    return split_beats(approx_words(narration, duration), duration, max_beat, min_beat)
+
+
+# ---------------------------------------------------------------------------
+# asset selection
+# ---------------------------------------------------------------------------
+def asset_blob(asset: JsonDict) -> str:
+    fname = (
+        str(asset.get("file", "")).replace("/", " ").replace("_", " ").replace("-", " ")
+    )
+    return " ".join([str(asset.get("query", "")), str(asset.get("title", "")), fname])
+
+
+def asset_score(text: str, asset: JsonDict) -> int:
+    return len(tokens(text) & tokens(asset_blob(asset)))
+
+
+def pick_asset(text: str, assets: list[JsonDict], used: set[str]) -> JsonDict | None:
+    cands = [a for a in assets if a.get("file") not in used]
+    if not cands:
+        cands = list(assets)
+    if not cands:
+        return None
+    cands.sort(key=lambda a: (-asset_score(text, a), str(a.get("file", ""))))
+    best = cands[0]
+    return best if asset_score(text, best) > 0 else None
+
+
+def scene_pool(scene: JsonDict, assets: list[JsonDict]) -> list[JsonDict]:
+    """Assets relevant to the scene's own subject (its visual.query) — never off-topic filler.
+
+    Only plates within one point of the best scene-level match (and never a
+    single weak token hit like "oil") are eligible for beat rotation.
+    """
+    query = ""
+    vis = scene.get("visual")
+    if isinstance(vis, dict):
+        query = str(vis.get("query") or "")
+    if not query:
+        query = str(scene.get("narration") or "")[:160]
+    scored = [(asset_score(query, a), a) for a in assets]
+    if not scored:
+        return []
+    top = max(s for s, _ in scored)
+    if top <= 1:
+        return []
+    return [a for s, a in scored if s >= max(1, top - 1)]
+
+
+def format_attribution(asset: JsonDict) -> str:
+    creator = str(asset.get("creator") or asset.get("author") or "Unknown").strip()
+    title = str(asset.get("title") or asset.get("file") or "").strip()
+    lic = str(asset.get("license") or "").strip()
+    ver = str(asset.get("license_version") or "").strip()
+    lic_name = ""
+    if lic:
+        lic_name = (
+            ("CC " + lic.upper() + (" " + ver if ver else "")).strip()
+            if not lic.upper().startswith("CC")
+            else (lic + (" " + ver if ver else ""))
+        )
+    url = str(asset.get("source_url") or asset.get("url") or "").strip()
+    parts = [
+        p for p in (f"{creator} — {title}" if title else creator, lic_name, url) if p
+    ]
+    return " · ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# board transform
+# ---------------------------------------------------------------------------
+def sync_board(
+    board: JsonDict,
+    assets: list[JsonDict],
+    max_beat: float = 4.5,
+    min_beat: float = 1.5,
+) -> tuple[JsonDict, JsonDict]:
+    scenes: list[JsonDict] = board.get("scenes") or []
+    per_scene: list[JsonDict] = []
+    total_beats = 0
+    total_imgs = 0
+    for idx, scene in enumerate(scenes):
+        dur = float(scene.get("duration_sec") or 0.0)
+        if dur <= 0:
+            continue
+        words = scene.get("words") or []
+        beats = (
+            split_beats(words, dur, max_beat, min_beat)
+            if words
+            else beats_from_text(
+                str(scene.get("narration", "")), dur, max_beat, min_beat
+            )
+        )
+        if len(beats) <= 1:
+            per_scene.append(
+                {
+                    "scene_id": scene.get("scene_id", idx),
+                    "beats": len(beats),
+                    "skipped": True,
+                }
+            )
+            continue
+        els = scene.get("elements") or []
+        template = next((dict(e) for e in els if e.get("type") == "image"), None)
+        if template is None:
+            per_scene.append(
+                {
+                    "scene_id": scene.get("scene_id", idx),
+                    "beats": len(beats),
+                    "skipped": "no-image-template",
+                }
+            )
+            continue
+        template.pop("attribution", None)
+        template.pop("start_sec", None)
+        pool = scene_pool(scene, assets)
+        orig_pool = [
+            (e.get("src"), e.get("attribution"))
+            for e in els
+            if e.get("type") == "image" and e.get("src")
+        ]
+        new_images: list[JsonDict] = []
+        used: set[str] = set()
+        for i, b in enumerate(beats):
+            el = dict(template)
+            el["start_sec"] = 0.0 if i == 0 else b["start"]
+            el["fade_in_sec"] = 0.45
+            el["kb_zoom"] = round(1.06 + 0.04 * ((i + idx) % 3) / 2.0, 3)
+            asset = pick_asset(b["text"], pool, used)
+            if asset is None and pool:
+                # same-subject rotation: an unused scene-pool plate, else reuse in order
+                cands = [a for a in pool if a.get("file") not in used] or pool
+                asset = cands[i % len(cands)]
+            if asset is not None:
+                el["src"] = "assets/" + str(asset.get("file", "")).lstrip("/")
+                el["attribution"] = format_attribution(asset)
+                used.add(str(asset.get("file", "")))
+            elif orig_pool:
+                src, attr = orig_pool[i % len(orig_pool)]
+                el["src"] = src
+                if attr:
+                    el["attribution"] = attr
+                else:
+                    el.pop("attribution", None)
+            new_images.append(el)
+        others = [e for e in els if e.get("type") != "image"]
+        bg = [e for e in others if e.get("type") == "background"]
+        rest = [e for e in others if e.get("type") != "background"]
+        scene["elements"] = bg + new_images + rest
+        total_beats += len(beats)
+        total_imgs += len(new_images)
+        per_scene.append(
+            {
+                "scene_id": scene.get("scene_id", idx),
+                "beats": len(beats),
+                "images": [e.get("src", "") for e in new_images],
+            }
+        )
+    report = {
+        "scenes": len(scenes),
+        "synced_scenes": sum(
+            1 for p in per_scene if p.get("beats", 0) > 1 and not p.get("skipped")
+        ),
+        "beats": total_beats,
+        "image_elements": total_imgs,
+        "per_scene": per_scene,
+    }
+    return board, report
+
+
+def load_assets(manifest_path: str | None) -> list[JsonDict]:
+    if not manifest_path:
+        return []
+    p = Path(manifest_path)
+    if not p.is_file():
+        return []
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        assets = data.get("assets") or []
+        if isinstance(assets, dict):
+            out = []
+            for k, v in assets.items():
+                if isinstance(v, dict):
+                    v = dict(v)
+                    v.setdefault("file", k)
+                    out.append(v)
+            assets = out
+        return [a for a in assets if isinstance(a, dict)]
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Narration ↔ visual beat sync for surgical-media storyboards"
+    )
+    ap.add_argument("--board", required=True)
+    ap.add_argument("--manifest", default=None)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--report", default=None)
+    ap.add_argument("--max-beat", type=float, default=4.5)
+    ap.add_argument("--min-beat", type=float, default=1.5)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+
+    board = json.loads(Path(args.board).read_text(encoding="utf-8"))
+    assets = load_assets(args.manifest)
+    board, report = sync_board(board, assets, args.max_beat, args.min_beat)
+    print(
+        f"narration_visual_sync: scenes={report['scenes']} synced={report['synced_scenes']} "
+        f"beats={report['beats']} image_elements={report['image_elements']}"
+    )
+    for p in report["per_scene"][:40]:
+        skip = "SKIP " + str(p["skipped"]) if p.get("skipped") else ""
+        print(f"  {p.get('scene_id')!s:22} beats={p.get('beats')} {skip}")
+    if args.report:
+        Path(args.report).write_text(
+            json.dumps(report, indent=1) + "\n", encoding="utf-8"
+        )
+    if not args.dry_run:
+        Path(args.out).write_text(json.dumps(board, indent=1) + "\n", encoding="utf-8")
+        print("wrote", args.out)
+    else:
+        print("(dry run — nothing written)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

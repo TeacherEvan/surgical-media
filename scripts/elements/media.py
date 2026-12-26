@@ -92,16 +92,17 @@ def paint_image(
     if bw <= 0 or bh <= 0:
         return
 
+    start_sec = max(0.0, float(el.get("start_sec", 0.0) or 0.0))
+    if ctx.local_time < start_sec:
+        return
+    lt = ctx.local_time - start_sec
+
     progress = ease_out_expo(_smoothstep(0.0, 1.0, ctx.t))
     kb_zoom = float(el.get("kb_zoom", 1.08))
     zoom = 1.0 + (kb_zoom - 1.0) * progress
 
     fade_in = max(0.0, float(el.get("fade_in_sec", 0.6)))
-    reveal = (
-        1.0
-        if fade_in <= 0.0
-        else ease_out_expo(_smoothstep(0.0, fade_in, ctx.local_time))
-    )
+    reveal = 1.0 if fade_in <= 0.0 else ease_out_expo(_smoothstep(0.0, fade_in, lt))
 
     fit = str(el.get("fit", "cover"))
     if fit == "backdrop_blur":
