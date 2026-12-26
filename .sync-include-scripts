@@ -1,0 +1,10 @@
+scripts
+assets
+examples
+docs
+CHANGELOG.md
+SECURITY.md
+pyproject.toml
+requirements.txt
+requirements-dev.txt
+requirements-tts.txt
