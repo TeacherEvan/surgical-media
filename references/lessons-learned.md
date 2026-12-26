@@ -1,5 +1,9 @@
 # Lessons learned (operator preferences + field fixes)
 
+## 11. Publishing copy
+
+- `publish_kit.py` emits a draft description that is just the narration concatenated. For delivery, write a separate platform copy file: title bank with real numbers (accurate curiosity, never invented claims), timestamped description with source URLs, comma-separated tags, AI-voice/photo disclosures, and per-platform variants (YouTube Shorts, TikTok, Reels, Facebook, X). Validate character counts against each cap before shipping.
+
 ## 1. User preference — MAXIMISE REAL PHOTOGRAPHY
 
 **Always use as many authentic, licensed photographs as possible. Target one real
@@ -16,6 +20,7 @@ Practical rules:
 - Fetch licensed plates for **every named subject** before scripting; wire one plate
   per beat. Multiple distinct photos per subject are better than reusing one.
 - Keep `attribution` on every `image` element and list every plate in `CREDITS.md`.
+- When the user sets a minimum image count, verify distinct `image` element `src` values in the **final board**, not the asset directory. To raise the count without re-fetching, put several distinct plates in each scene as `image` elements with increasing `fade_in_sec`; draw order lets each later plate replace the previous one. Keep `kinetic_captions` last so text stays above the montage.
 
 ## 2. Imagery acquisition gotchas
 
@@ -31,8 +36,16 @@ Practical rules:
   `https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=<name>&srnamespace=6&format=json`
   then fetch by exact file title. For group shots (e.g. OTK lineup) credit honestly
   as a group photo — do not claim it is a portrait of one person.
-- CC0 / Public Domain Mark / CC BY / CC BY-SA are all commercial-safe with
-  attribution (`monetization_gate` allowlist). Log license + source URL per plate.
+- If Openverse returns HTTP 429 or Commons search is busy, use the Wikipedia pageimages
+  path instead of the search index: `https://en.wikipedia.org/w/api.php?action=query&titles=<Article>&prop=pageimages&pithumbsize=1920&redirects=1&format=json`
+  gives `pageimage`; then `https://commons.wikimedia.org/w/api.php?action=query&titles=File:<file>&prop=imageinfo&iiprop=url|extmetadata|size&iiurlwidth=1920&format=json`
+  gives the thumb URL, artist, licence and source page. Use short queries, pace requests
+  and retry later; never let a missing beat fall back to a round-robin plate.
+- CC0 / Public Domain Mark / CC BY / CC BY-SA are commercial-safe with attribution, but
+  the manifest `license` field must be canonical: `cc0`, `pdm`, `by`, or `by-sa`.
+  Raw labels (`CC BY-SA 4.0`, `Public domain`, `CC BY 4.0`, `CC BY-SA 3.0 de`) fail
+  `monetization_gate`; keep the human label in `license_name` and preserve `license_url`.
+  `KOGL Type 1` is not allowlisted — replace that plate. Log license + source URL per plate.
 - Normalise harvested originals to full-bleed 1080x1920 plates: cover-crop portraits,
   contain-over-blurred-cover for landscape group shots (avoid black bars), then wire
   with `fit: "cover"`, `kb_zoom`, `attribution`, `attribution_y: 1060`.
@@ -54,6 +67,7 @@ Practical rules:
 - Generate a short sample (hook + names + optional female edge voice comparison),
   give the user the path, and get an explicit go/no-go **before** rendering.
 - If the user says pronunciation is bad, believe them — do not argue from G2P output.
+- `wpm` in the script and `--wpm` affect `--offline` estimates only. Kokoro duration is the measured length of the generated audio; shorten narration text (roughly two words per second) and re-align before rendering when a board runs long.
 
 ## 4. Rendering reliability
 
@@ -62,6 +76,7 @@ Practical rules:
 - Always run `--thumbnails` and inspect a contact sheet before a full render; this
   caught clipped headlines, overflowing terminal lines, stock mockup text and a
   washed-out threejs plate.
+- Size stability alone is not render completion: a growing MP4 without a moov atom fails `ffprobe`. Require a valid `format=duration` plus a stable size before treating an export as done.
 - Adapted exports should be **native reflows**, not pillarboxed masters. Map the 9:16
   safe rectangle onto each target safe rectangle (see `canvas.safe_rect`), scale
   font/coordinates, and set `kinetic_captions.y_anchor` from that format's captions
@@ -105,7 +120,23 @@ pills). Rule: **photograph first, boxless stroked text only.**
 - Inspect a contact sheet of all 16 thumbnails before rendering: a single black
   card is enough to make the whole piece feel like "AI slop" to the user.
 
-## 8. Relevance beats image count (hard-won)
+## 8. Intake when the user is away
+
+- If the mandatory Time/Style/Platform clarification times out, proceed with the recommended defaults offered in the choices (60 s, serious newsroom, 9:16 shorts) and state them explicitly in the delivery message. Do not block a requested video indefinitely on intake confirmation.
+
+## 9. Script and environment gotchas found in live runs
+
+- `script.schema.json` uses `unevaluatedProperties: false` and rejects a script-level `kokoro_voice` field even though `tts_align` reads it. Pass `--kokoro-voice af_heart` on the CLI instead; keep `voice` only if it is a real edge-tts name.
+- `style_apply` enforces the shorts intro cap (1.75 s) by rewriting the hook's `duration_sec` while its Kokoro VO stem stays ~8 s. That clips narration into the next beat. Fix by rewriting the hook to <= 3 s, regenerating that one stem with `kokoro_voice.py`, restoring its measured `words`/`duration_sec`, and recomputing every `start_sec` sequentially. Never raise the platform cap to hide it.
+- Call the Kokoro venv helper from a clean `terminal` shell, not from an `execute_code` kernel: the kernel environment can inject a Python path that breaks the venv's numpy import (`No module named numpy._core._multiarray_umath`), causing `tts_align` to silently fall back to offline WPM estimates. After any align run, assert `voiced` count equals scene count and each `duration_sec >= vo_wav` length.
+- `tts_align --assets-manifest` can wire a plate from the wrong beat (round-robin)
+  even when the manifest holds a matching query. After align, print `scene_id → image.src`
+  and diff against each scene's `visual.query`; replace `src`/`attribution` per scene id
+  from the manifest before `style_apply`.
+- `relevance_gate` matches manifest assets to board plates by basename, but `style_lint --manifest` compares each manifest `file` value to the set of image `src` basenames. A manifest with `curated/x.jpg` or `assets/curated/x.jpg` against a board `src` of `assets/curated/x.jpg` reports all plates `unused_assets`; pass `style_lint` a basename-only QC manifest (`file: x.jpg`), keep board-relative paths for `relevance_gate` / `pipeline_preflight`, and emit `CREDITS_QC.md` with basenames.
+- Visually curate fetched plates with a contact sheet before wiring: a search for "Ebola treatment health worker" returned a labeled facility floor-plan diagram, not a photograph. Replace it with a real treatment-unit photograph rather than shipping the diagram.
+
+## 10. Relevance beats image count (hard-won)
 - A board can pass `subject_imagery` while every plate is off-topic: coverage is
   not relevance. Generic queries ("video games", "gaming convention", "trophy")
   then round-robined across beats produce controllers on a GTA VI story and
@@ -120,3 +151,29 @@ pills). Rule: **photograph first, boxless stroked text only.**
 - If a beat has no licensed topical photography, ship fewer plates. Never hit a
   numeric image target with unrelated filler; the user explicitly prefers
   relevance over count.
+
+## 12. Long-form 5-minute comedy news roundup (measured recipe)
+
+- Timing: 808 words at Kokoro `af_heart` measured 302.4 s (~161 wpm). A 20-scene
+  structure hit 5:02: 7.6 s hook (15–17 words), 16.8 s rundown, 8 stories × 2 scenes
+  (~14–17 s / 38–45 words each), 15.4 s wrap, 15.2 s CTA. Spelled-out numbers/years
+  are mandatory for Kokoro; validate word counts per scene after any punch-up pass.
+- Let a coding agent draft in two passes: first the 20-scene JSON with distinct,
+  searchable `visual.query` per scene; second a punch-up pass focused on weak setups,
+  repeated sentence shapes and factual framing. The fact sheet must be authoritative;
+  reject any invented number or quote.
+- One licensed plate per scene gives 20/20 coverage; curate with a contact sheet, then
+  pin each scene's plate explicitly (see §9 wiring pitfall).
+- Real music bed: trim trailing silence and crossfade loops with ffmpeg `acrossfade` to
+  the full runtime because `audio_dsp` loops `music_wav` without a crossfade. Use
+  `music_level≈0.26`, `duck_depth≈0.72`; credit the CC BY track in the description and
+  `CREDITS.md`. A 5-min master at -20.3 LUFS pre-normalisation passed strict QC at
+  -14.0 LUFS / -1.9 dBTP once the measured `_loudnorm_filter` was applied.
+- Custom Pillow compositor: 2112×1188 plate base with baked soft scrims, per-frame
+  BICUBIC crop+resize, 2× text sprites and word-span caption pages; 18.9 fps single
+  process on a 4-core N150 → 8.2 min for 9,071 frames. Always inspect per-scene
+  thumbnails and `qc_gate` audit frames; budget one full rerender for layout fixes.
+- Publishing: title ≤70 chars; description (chapters, source URLs, short photo credits,
+  music credit, AI disclosure) kept ≤5,000 chars; full attributions in the pinned
+  comment / `CREDITS.md`. Thumbnail 1280×720 built from three licensed photos plus
+  Anton/Archivo Black display type.

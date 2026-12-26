@@ -9,7 +9,36 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
 (`bash scripts/ci_gates.sh`) are the enforced standard; the GitLab mirror
 (`.gitlab-ci.yml`) is configured, not verified.
 
-## [Unreleased]
+## [v3.3.0] — 2026-12-26
+
+### Beat-level narration ↔ visual sync
+- New `scripts/narration_visual_sync.py`: splits each scene at sentence/clause
+  boundaries from `words[]` (default max beat 4.5 s, min 1.5 s) and wires a
+  topic-matched plate per beat with its own `start_sec`, attribution and fade.
+  `scripts/elements/media.py` now honours `image.start_sec` (default 0 for old
+  boards). Report rows show `beats`; a multi-sentence scene with `beats == 1`
+  is a failure. Covered by `tests/test_narration_visual_sync.py`.
+
+### Beat-to-image relevance gate
+- New `scripts/relevance_gate.py` + `pipeline_preflight.py --manifest`: matches
+  each image element's manifest provenance (`query`/`title`) against the beat's
+  own `visual.query`/narration and fails on untracked or off-topic plates.
+  Generic queries no longer justify round-robin filler. `tests/test_relevance_gate.py`.
+
+### Field learnings upstreamed into references
+- New `references/gameplay-footage.md` (game-capture highlight reels),
+  `references/music-video-pitfalls.md` (music-driven video, photo-vs-animation
+  boundary), and `references/video_fast_path.md` (fast render path).
+- `references/lessons-learned.md` expanded: canonical license labels,
+  Wikipedia pageimages fallback when Openverse rate-limits, hook/duration
+  calibration for Kokoro `af_heart`, style_lint/QC manifest conventions, publish-copy rules.
+- `SKILL.md`: short 60-char frontmatter description (full triggers moved into
+  the body), Step 5b beat sync, Step 6b gameplay footage, hard-invariant #2
+  (images must move), expanded QC/gotchas and Telegram delivery sizing.
+
+### Tests & hygiene
+- `tests/test_thumbnail_gen.py` no longer hardcodes `/tmp/opencode` — uses
+  `tmp_path` so the suite is hermetic on any host.
 
 ### Local Kokoro voice engine
 - New `scripts/kokoro_voice.py` + `scripts/setup_kokoro.sh`: `tts_align.py --engine auto`

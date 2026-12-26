@@ -1,4 +1,4 @@
-# Surgical Media (`v3.2.0`)
+# Surgical Media (`v3.3.0`)
 
 **The priority pipeline for surgical-media content generation.** A deterministic, QC-gated,
 research-backed workflow that turns a topic prompt into a social-ready MP4 — mandatory
@@ -24,7 +24,7 @@ python3 scripts/render_engine.py --demo --output demo_showcase.mp4    # ~70s on 
 
 `demo_showcase.mp4` is a 14.4 s / 1280x720 / 30 fps three-scene showcase (`geometry_rig` → `doc_essay` → `code_report`). The render ends with an ffprobe QC pass; a failed gate exits 3.
 
-Produce an actual video through the v3.2.0 image-first pipeline:
+Produce an actual video through the v3.3.0 image-first pipeline:
 
 ```bash
 # 1. Write script.json with subject + per-scene visual hints (see schemas/script.schema.json)
@@ -59,9 +59,11 @@ read `references/specs-licensing-compliance.md` and re-check live platform rules
 
 | Component | Purpose |
 | :--- | :--- |
-| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.2.0): image-first 8-step orchestration, invariants, gotchas (≤120 lines) |
+| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.3.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
 | [`scripts/fetch_scene_assets.py`](scripts/fetch_scene_assets.py) | Per-beat licensed imagery acquisition: derives one query per scene, dedupes, merges into one manifest |
 | [`scripts/asset_wire.py`](scripts/asset_wire.py) | Missing link: scores manifest plates against narration/`visual.query`/brief anchors, strips placeholder filler, inserts credited subject imagery into board |
+| [`scripts/relevance_gate.py`](scripts/relevance_gate.py) | Mandatory beat-to-image relevance gate: fails on untracked or off-topic plates (provenance vs beat query) |
+| [`scripts/narration_visual_sync.py`](scripts/narration_visual_sync.py) | Splits multi-sentence scenes into visual beats with per-plate `start_sec`, topic-matched from the manifest |
 | [`examples/photo_essay_storyboard.json`](examples/photo_essay_storyboard.json) | Image-first rendering reference — subject plates on every scene, no 3D slop |
 | [`references/specs-licensing-compliance.md`](references/specs-licensing-compliance.md) | Platform caps, dual 9:16 safe boxes, 2026 copyright/AI rules, commercial TTS + renderer licenses |
 | [`references/style-and-architecture.md`](references/style-and-architecture.md) | 7-style execution matrix, single locked timeline, originality gate |

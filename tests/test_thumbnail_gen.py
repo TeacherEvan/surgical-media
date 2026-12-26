@@ -18,26 +18,26 @@ def _blank_frame(path: Path, size=(800, 450), color=(5, 5, 8)) -> Path:
     return path
 
 
-def test_score_frame_contrast_and_legibility():
-    p = _blank_frame(Path("/tmp/opencode/blank_frame.png"))
+def test_score_frame_contrast_and_legibility(tmp_path):
+    p = _blank_frame(tmp_path / "blank_frame.png")
     s = tg.score_frame(p)
     assert s["score"] < 0.5, s  # low contrast + low legibility on blank frame
 
 
-def test_score_frame_high_contrast_punchy():
+def test_score_frame_high_contrast_punchy(tmp_path):
     im = Image.new("RGB", (800, 450), (255, 255, 255))
     for x in range(800):
         im.putpixel((x, 0), (0, 0, 0))
     for y in range(450):
         im.putpixel((0, y), (0, 0, 0))
-    p = Path("/tmp/opencode/frame_contrast.png")
+    p = tmp_path / "frame_contrast.png"
     im.save(p, "PNG")
     s = tg.score_frame(p)
     assert s["contrast"] > 0.5, s
 
 
-def test_pick_thumbnail_selects_best():
-    d = Path("/tmp/opencode/tg_frames")
+def test_pick_thumbnail_selects_best(tmp_path):
+    d = tmp_path / "tg_frames"
     d.mkdir(parents=True, exist_ok=True)
     _blank_frame(d / "a.png", color=(5, 5, 8))
     # b: dark background with a bright white subject → higher contrast
