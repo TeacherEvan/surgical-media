@@ -135,6 +135,7 @@ pills). Rule: **photograph first, boxless stroked text only.**
   from the manifest before `style_apply`.
 - `relevance_gate` matches manifest assets to board plates by basename, but `style_lint --manifest` compares each manifest `file` value to the set of image `src` basenames. A manifest with `curated/x.jpg` or `assets/curated/x.jpg` against a board `src` of `assets/curated/x.jpg` reports all plates `unused_assets`; pass `style_lint` a basename-only QC manifest (`file: x.jpg`), keep board-relative paths for `relevance_gate` / `pipeline_preflight`, and emit `CREDITS_QC.md` with basenames.
 - Visually curate fetched plates with a contact sheet before wiring: a search for "Ebola treatment health worker" returned a labeled facility floor-plan diagram, not a photograph. Replace it with a real treatment-unit photograph rather than shipping the diagram.
+- **Chromium-backed tests need a non-hidden TMPDIR on this host.** Snap Chromium cannot write its profile / `SingletonLock` under a hidden temp path (`TMPDIR=~/.hermes/cache/scratch`), so the live Three.js and SVG tests fail with `assert None == plate_dir` while the pure tests pass. Re-run with `TMPDIR=/tmp` (the env prefix only) before treating those failures as code bugs; never move the tests' temp outputs into a repo dir.
 
 ## 10. Relevance beats image count (hard-won)
 - A board can pass `subject_imagery` while every plate is off-topic: coverage is
