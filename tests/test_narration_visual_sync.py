@@ -283,3 +283,97 @@ def test_cli_dry_run_writes_nothing(tmp_path):
     rc = nvs.main(["--board", str(bp), "--out", str(outp), "--dry-run"])
     assert rc == 0
     assert not outp.exists()
+
+
+def test_mention_anchors_do_not_self_collide_on_singular_and_plural_in_same_asset():
+    pool = [
+        {
+            "file": "curated/houthi.jpg",
+            "query": "Houthi rebels Yemen",
+            "title": "Houthis rally in Sanaa",
+        },
+        {
+            "file": "curated/yemen.jpg",
+            "query": "Yemen city street",
+            "title": "Sanaa skyline",
+        },
+    ]
+    anchors = nvs.mention_anchors(pool)
+    assert anchors.get("houthis") == "curated/houthi.jpg"
+
+
+def test_clean_word_strips_sentence_punctuation_and_possessives():
+    assert nvs.clean_word("Houthis!") == "Houthis"
+    assert nvs.clean_word("Houthis?") == "Houthis"
+    assert nvs.clean_word("Trump's") == "Trump"
+    assert nvs.clean_word("Musk’s") == "Musk"
+    words = _words("The Houthis! Attacked.")
+    beats = nvs.split_beats(words, duration=2.0, anchors={"houthis"})
+    assert any(b.get("anchor") == "houthis" for b in beats)
+
+
+def test_beats_from_text_honors_mention_anchors():
+    beats = nvs.beats_from_text(
+        "The Houthis claimed attacks after the strike.",
+        duration=4.0,
+        anchors={"houthis"},
+    )
+    assert any(b.get("anchor") == "houthis" for b in beats)
+
+
+def test_format_attribution_canonical_licenses_and_non_url():
+    assert (
+        nvs.format_attribution(
+            {"creator": "A", "license": "pdm", "source_url": "file.jpg"}
+        )
+        == "A · Public Domain"
+    )
+    assert (
+        nvs.format_attribution(
+            {
+                "creator": "A",
+                "license": "cc0",
+                "license_version": "1.0",
+                "source_url": "https://commons.wikimedia.org/wiki/File:X.jpg",
+            }
+        )
+        == "A · CC0 1.0 · Wikimedia Commons"
+    )
+    assert (
+        nvs.format_attribution(
+            {
+                "creator": "A",
+                "license": "CC BY-SA 4.0",
+                "license_version": "4.0",
+                "source_url": "https://en.wikipedia.org/wiki/Test",
+            }
+        )
+        == "A · CC BY-SA 4.0 · Wikipedia"
+    )
+
+
+def test_sync_board_does_not_double_prefix_assets_or_mutate_input():
+    board = {"scenes": [_scene()]}
+    snapshot = json.dumps(board, sort_keys=True)
+    assets = [
+        {
+            "file": "assets/curated/refinery_altona.jpg",
+            "query": "oil refinery industrial",
+            "title": "Altona Oil Refinery",
+            "creator": "Sgroey",
+            "license": "by-sa",
+            "license_version": "4.0",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Altona",
+        },
+        _assets()[1],
+    ]
+    out, _ = nvs.sync_board(board, assets)
+    assert json.dumps(board, sort_keys=True) == snapshot
+    srcs = [e["src"] for e in out["scenes"][0]["elements"] if e["type"] == "image"]
+    assert all(not s.startswith("assets/assets/") for s in srcs), srcs
+
+
+def test_cli_bad_board_returns_exit_2(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert nvs.main(["--board", str(bad), "--out", str(tmp_path / "out.json")]) == 2

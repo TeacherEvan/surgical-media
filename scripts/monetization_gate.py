@@ -226,7 +226,7 @@ def _scene_moves(scene: dict[str, Any]) -> bool:
             isinstance(el, dict) and str(el.get("type", "")) in _RULES_MOVING_TYPES
             for el in scene.get("elements", []) or []
         )
-        or str(scene.get("transition", "cut")).lower() != "cut"
+        or str(scene.get("transition", "cut")).lower() not in ("cut", "", "none")
     )
 
 

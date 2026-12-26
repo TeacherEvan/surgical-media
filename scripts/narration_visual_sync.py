@@ -27,12 +27,37 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
 JsonDict = dict[str, Any]
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as fh:
+        tmp_path = Path(fh.name)
+        try:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    os.replace(tmp_path, path)
+
 
 SENTENCE_END = (".", "!", "?", "…")
 CLAUSE_END = (",", ";", ":", "—", "–")
@@ -105,7 +130,10 @@ def tokens(text: object) -> set[str]:
 
 
 def clean_word(word: object) -> str:
-    return str(word).strip().strip("\"'“”‘’()[]").rstrip(",;:.")
+    s = str(word).strip().strip("\"'“”‘’()[]").rstrip(",;:.!?…—–")
+    if s.lower().endswith(("'s", "’s")):
+        s = s[:-2]
+    return s
 
 
 def _is_sentence_end(word: object) -> bool:
@@ -255,9 +283,19 @@ def approx_words(narration: object, duration: float) -> list[JsonDict]:
 
 
 def beats_from_text(
-    narration: str, duration: float, max_beat: float = 4.5, min_beat: float = 1.5
+    narration: str,
+    duration: float,
+    max_beat: float = 4.5,
+    min_beat: float = 1.5,
+    anchors: set[str] | None = None,
 ) -> list[JsonDict]:
-    return split_beats(approx_words(narration, duration), duration, max_beat, min_beat)
+    return split_beats(
+        approx_words(narration, duration),
+        duration,
+        max_beat,
+        min_beat,
+        anchors=anchors,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -312,23 +350,26 @@ def mention_anchors(pool: list[JsonDict]) -> dict[str, str]:
     Only tokens that occur in exactly one asset of the pool qualify, so a
     common word can never hijack a beat.
     """
-    counts: dict[str, int] = {}
-    owners: dict[str, str] = {}
+    owners: dict[str, set[str]] = {}
     for a in pool:
-        file = str(a.get("file", ""))
+        file = str(a.get("file", "")).strip()
+        if not file:
+            continue
         blob = f"{a.get('query', '')} {a.get('title', '')}"
         for t in tokens(blob):
             if len(t) < 4:
                 continue
             for variant in (t, t + "s"):
-                counts[variant] = counts.get(variant, 0) + 1
-                owners.setdefault(variant, file)
-    return {t: owners[t] for t, c in counts.items() if c == 1}
+                owners.setdefault(variant, set()).add(file)
+    return {t: next(iter(files)) for t, files in owners.items() if len(files) == 1}
 
 
 def _site_name(url: str) -> str:
     """Readable source-site label from a source URL (for the on-screen credit)."""
-    host = url.split("//", 1)[-1].split("/", 1)[0].lower().strip()
+    parsed = urllib.parse.urlsplit(str(url).strip())
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return ""
+    host = (parsed.hostname or "").lower()
     if not host:
         return ""
     if "wikimedia" in host:
@@ -336,6 +377,25 @@ def _site_name(url: str) -> str:
     if "wikipedia" in host:
         return "Wikipedia"
     return host.removeprefix("www.")
+
+
+def _format_license(lic: str, ver: str) -> str:
+    lic = lic.strip()
+    ver = ver.strip()
+    if not lic:
+        return ""
+    low = lic.lower()
+    if low in ("pdm", "public domain", "public-domain"):
+        return f"Public Domain {ver}".strip()
+    if low == "cc0" or low.startswith("cc0 "):
+        base = "CC0"
+    elif low.startswith("cc"):
+        base = lic
+    else:
+        base = f"CC {lic.upper()}"
+    if ver and not base.endswith(ver):
+        return f"{base} {ver}"
+    return base
 
 
 def format_attribution(asset: JsonDict) -> str:
@@ -346,15 +406,9 @@ def format_attribution(asset: JsonDict) -> str:
     CREDITS.md / CREDITS_QC.md.
     """
     creator = str(asset.get("creator") or asset.get("author") or "Unknown").strip()
-    lic = str(asset.get("license") or "").strip()
-    ver = str(asset.get("license_version") or "").strip()
-    lic_name = ""
-    if lic:
-        lic_name = (
-            ("CC " + lic.upper() + (" " + ver if ver else "")).strip()
-            if not lic.upper().startswith("CC")
-            else (lic + (" " + ver if ver else ""))
-        )
+    lic_name = _format_license(
+        str(asset.get("license") or ""), str(asset.get("license_version") or "")
+    )
     site = _site_name(str(asset.get("source_url") or asset.get("url") or ""))
     parts = [p for p in (creator, lic_name, site) if p]
     return " · ".join(parts)
@@ -364,15 +418,9 @@ def format_attribution_full(asset: JsonDict) -> str:
     """Full reference line (creator — title · licence · URL) for credits files."""
     creator = str(asset.get("creator") or asset.get("author") or "Unknown").strip()
     title = str(asset.get("title") or asset.get("file") or "").strip()
-    lic = str(asset.get("license") or "").strip()
-    ver = str(asset.get("license_version") or "").strip()
-    lic_name = ""
-    if lic:
-        lic_name = (
-            ("CC " + lic.upper() + (" " + ver if ver else "")).strip()
-            if not lic.upper().startswith("CC")
-            else (lic + (" " + ver if ver else ""))
-        )
+    lic_name = _format_license(
+        str(asset.get("license") or ""), str(asset.get("license_version") or "")
+    )
     url = str(asset.get("source_url") or asset.get("url") or "").strip()
     parts = [
         p for p in (f"{creator} — {title}" if title else creator, lic_name, url) if p
@@ -389,6 +437,7 @@ def sync_board(
     max_beat: float = 4.5,
     min_beat: float = 1.5,
 ) -> tuple[JsonDict, JsonDict]:
+    board = json.loads(json.dumps(board))
     scenes: list[JsonDict] = board.get("scenes") or []
     per_scene: list[JsonDict] = []
     total_beats = 0
@@ -404,7 +453,11 @@ def sync_board(
             split_beats(words, dur, max_beat, min_beat, anchors=set(anchors))
             if words
             else beats_from_text(
-                str(scene.get("narration", "")), dur, max_beat, min_beat
+                str(scene.get("narration", "")),
+                dur,
+                max_beat,
+                min_beat,
+                anchors=set(anchors),
             )
         )
         if len(beats) <= 1:
@@ -455,7 +508,10 @@ def sync_board(
                 cands = [a for a in pool if a.get("file") not in used] or pool
                 asset = cands[i % len(cands)]
             if asset is not None:
-                el["src"] = "assets/" + str(asset.get("file", "")).lstrip("/")
+                raw_file = str(asset.get("file", "")).lstrip("/")
+                el["src"] = (
+                    raw_file if raw_file.startswith("assets/") else f"assets/{raw_file}"
+                )
                 el["attribution"] = format_attribution(asset)
                 used.add(str(asset.get("file", "")))
             elif orig_pool:
@@ -503,7 +559,14 @@ def load_assets(manifest_path: str | None) -> list[JsonDict]:
     p = Path(manifest_path)
     if not p.is_file():
         return []
-    data = json.loads(p.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(
+            f"narration_visual_sync: cannot read manifest {p}: {exc}",
+            file=sys.stderr,
+        )
+        return []
     if isinstance(data, dict):
         assets = data.get("assets") or []
         if isinstance(assets, dict):
@@ -531,7 +594,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
-    board = json.loads(Path(args.board).read_text(encoding="utf-8"))
+    try:
+        board = json.loads(Path(args.board).read_text(encoding="utf-8"))
+        if not isinstance(board, dict):
+            raise TypeError(f"{args.board}: expected a JSON object")
+    except (OSError, json.JSONDecodeError, TypeError) as exc:
+        print(f"narration_visual_sync: cannot read board: {exc}", file=sys.stderr)
+        return 2
     assets = load_assets(args.manifest)
     board, report = sync_board(board, assets, args.max_beat, args.min_beat)
     print(
@@ -542,11 +611,9 @@ def main(argv: list[str] | None = None) -> int:
         skip = "SKIP " + str(p["skipped"]) if p.get("skipped") else ""
         print(f"  {p.get('scene_id')!s:22} beats={p.get('beats')} {skip}")
     if args.report:
-        Path(args.report).write_text(
-            json.dumps(report, indent=1) + "\n", encoding="utf-8"
-        )
+        _atomic_write_text(Path(args.report), json.dumps(report, indent=1) + "\n")
     if not args.dry_run:
-        Path(args.out).write_text(json.dumps(board, indent=1) + "\n", encoding="utf-8")
+        _atomic_write_text(Path(args.out), json.dumps(board, indent=1) + "\n")
         print("wrote", args.out)
     else:
         print("(dry run — nothing written)")

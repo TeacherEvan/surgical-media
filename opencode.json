@@ -13,7 +13,7 @@
     "blender": {
       "type": "local",
       "command": [
-        "/home/leandi-duplessis/.local/bin/mcp-for-blender"
+        "mcp-for-blender"
       ],
       "enabled": true
     },
@@ -34,7 +34,7 @@
     "GitKraken": {
       "type": "local",
       "command": [
-        "/home/leandi-duplessis/.config/Cursor/User/globalStorage/eamodio.gitlens/gk",
+        "gk",
         "mcp",
         "--host=opencode",
         "--source=gitlens",

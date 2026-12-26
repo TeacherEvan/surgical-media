@@ -193,3 +193,13 @@ def test_cli_rejects_missing_scenes(tmp_path: Path) -> None:
         )
         == 2
     )
+
+
+def test_intro_clamp_warns_when_vo_wav_is_present(capsys: Any) -> None:
+    board = _board(8.0)
+    board["scenes"][0]["vo_wav"] = "audio/hook.wav"
+    styled, _ = style_apply.apply_style(board, _intake())
+    assert "vo_wav is attached" in capsys.readouterr().err
+    again, changes = style_apply.apply_style(styled, _intake())
+    assert again == styled
+    assert changes == []

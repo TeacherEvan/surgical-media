@@ -117,3 +117,33 @@ def test_all_transition_modes_are_declared_in_schema_and_validator() -> None:
     for mode in expected - {"cut", "dissolve"}:
         assert f'"{mode}"' in schema_text, mode
     assert isinstance(schema, dict)
+
+
+def test_slide_right_and_slide_down_push_directions() -> None:
+    prev, cur = _solid(RED), _solid(BLUE)
+    out_r = re_engine._blend_transition(prev, cur, 0.5, "slide_right")
+    w, h = out_r.size
+    assert out_r.getpixel((5, h // 2)) == BLUE  # new scene enters from the left
+    assert out_r.getpixel((w - 5, h // 2)) == RED  # old scene slides out to the right
+
+    out_d = re_engine._blend_transition(prev, cur, 0.5, "slide_down")
+    assert out_d.getpixel((w // 2, 5)) == BLUE  # new scene enters from the top
+    assert out_d.getpixel((w // 2, h - 5)) == RED  # old scene slides out at the bottom
+
+
+def test_all_transition_modes_return_exact_endpoints() -> None:
+    prev, cur = _solid(RED), _solid(BLUE)
+    for mode in (
+        "dissolve",
+        "dip_black",
+        "flash",
+        "slide_left",
+        "slide_right",
+        "slide_up",
+        "slide_down",
+        "zoom_punch",
+    ):
+        assert re_engine._blend_transition(prev, cur, 0.0, mode).getpixel((5, 5)) == RED
+        assert (
+            re_engine._blend_transition(prev, cur, 1.0, mode).getpixel((5, 5)) == BLUE
+        )

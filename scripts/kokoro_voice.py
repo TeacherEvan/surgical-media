@@ -97,6 +97,8 @@ def weighted_words(
 
     The result is contiguous and ends exactly at ``duration_sec``.
     """
+    if duration_sec < 0:
+        raise ValueError("duration_sec must be >= 0")
     words = text.split()
     if not words:
         return []
@@ -142,6 +144,7 @@ def synthesize(
     samples, src_rate = engine.create(text, voice=voice, speed=speed, lang=lang)
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     temp_wav = out_wav.with_suffix(".kokoro24k.wav")
+    tmp_out = out_wav.with_suffix(".tmp.wav")
     with wave.open(str(temp_wav), "wb") as handle:
         handle.setnchannels(1)
         handle.setsampwidth(2)
@@ -162,15 +165,18 @@ def synthesize(
                 "1",
                 "-sample_fmt",
                 "s16",
-                str(out_wav),
+                str(tmp_out),
             ],
             check=True,
+            stdin=subprocess.DEVNULL,
             timeout=120,
         )
+        os.replace(tmp_out, out_wav)
         with wave.open(str(out_wav), "rb") as handle:
             duration = handle.getnframes() / float(handle.getframerate())
     finally:
         temp_wav.unlink(missing_ok=True)
+        tmp_out.unlink(missing_ok=True)
 
     lengths = [
         len("".join(engine.tokenizer.phonemize(word, lang).split()))

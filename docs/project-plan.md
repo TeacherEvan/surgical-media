@@ -1,6 +1,6 @@
 # Surgical Media — Project Plan & Task Status
 
-**Version:** 3.2.0 · **Updated:** 2026-11-23 · **Owner:** Evan (TeacherEvan), agent-assisted
+**Version:** 3.5.0 · **Updated:** 2026-12-26 · **Owner:** Evan (TeacherEvan), agent-assisted
 **Contract:** code + `tests/` are the contract; this plan is the living map. Verification is local-first — `bash scripts/ci_gates.sh` green *is* the quality bar ([ADR 0002](adr/0002-local-first-verification.md)).
 
 Docs entrypoint: [`docs/index.md`](index.md) · Human manual: [`README.md`](../README.md) · Agent manifest: [`SKILL.md`](../SKILL.md) · Agent rules: [`AGENTS.md`](../AGENTS.md) · Release history: [`CHANGELOG.md`](../CHANGELOG.md)
@@ -52,7 +52,15 @@ The pipeline deliberately keeps all new work stdlib+Pillow-only: OpenCV is an op
 face-detection accelerator, never a dependency, and no second timeline file is introduced —
 `storyboard.json` remains the single source of truth.
 
-## 3a. v3.2.0 wave — image-first (completed 2026-11-23)
+## 3a. v3.3.0–v3.5.0 waves — voice, beat sync, production protocol & audit (completed 2026-12-26)
+
+| Item | Evidence |
+| :--- | :--- |
+| Local Kokoro-82M voice engine (`af_heart` default, phoneme-weighted spans) + beat-to-image relevance gate | `scripts/kokoro_voice.py`, `scripts/setup_kokoro.sh`, `scripts/relevance_gate.py`, `pipeline_preflight.py --manifest` |
+| Narration ↔ visual beat sync (`start_sec` per plate, mention anchors, short on-screen credits) + true cross-dissolve & beat-relative Ken Burns | `scripts/narration_visual_sync.py`, `scripts/elements/media.py`, `scripts/elements/_shared.py` |
+| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (935 tests green, 13/13 gates) |
+
+## 3b. v3.2.0 wave — image-first (completed 2026-11-23)
 
 Root cause fixed: `fetch_assets.py` downloaded licensed photos but nothing ever
 wired them into the storyboard; `tts_align.DEFAULT_ELEMENTS` stamped the same
@@ -158,7 +166,7 @@ The full list lives in [`AGENTS.md`](../AGENTS.md) → "Hard-won invariants" and
 ## 5. Verification contract
 
 ```bash
-bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 860 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone)
+bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 935 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → conform.py
 ```
 
 Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first-verification.md). Test counts quoted in docs must match the current suite run (constant-sweep rule in the documentation-maintenance workflow).

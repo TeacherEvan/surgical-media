@@ -111,3 +111,46 @@ def test_preflight_gate_is_optional_but_enforced_with_manifest() -> None:
     with_manifest = pf.check_board(board, intake, brief, _manifest())
     check = next(c for c in with_manifest["checks"] if c["check"] == "plate_relevance")
     assert check["ok"] is False
+
+
+def test_malformed_visual_field_does_not_crash_and_subdir_disambiguates() -> None:
+    manifest = {
+        "assets": [
+            {
+                "file": "a/plate.jpg",
+                "title": "Rockstar Games",
+                "query": "Rockstar Games",
+            },
+            {
+                "file": "b/plate.jpg",
+                "title": "The Witcher 4",
+                "query": "The Witcher 4",
+            },
+        ]
+    }
+    board = {
+        "scenes": [
+            {
+                "scene_id": "s1",
+                "narration": "The Witcher 4",
+                "visual": "photo",
+                "elements": [{"type": "image", "src": "assets/b/plate.jpg"}],
+            }
+        ]
+    }
+    rep = rg.audit(board, manifest)
+    assert rep["ok"] is True
+
+    board_bad = {
+        "scenes": [
+            {
+                "scene_id": "s1",
+                "narration": "Unrelated topic",
+                "visual": "photo",
+                "elements": [{"type": "image", "src": "assets/a/plate.jpg"}],
+            }
+        ]
+    }
+    rep_bad = rg.audit(board_bad, manifest)
+    assert rep_bad["ok"] is False
+    assert rep_bad["issues"][0]["reason"] == "off_topic_plate"

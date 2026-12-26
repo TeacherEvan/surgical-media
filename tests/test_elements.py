@@ -444,3 +444,79 @@ def test_image_start_sec_defaults_to_zero_for_existing_boards(tmp_path):
         _ctx(t=0.2, local_time=0.01),
     )
     assert cv.final().tobytes() != blank
+
+
+def test_image_beat_swap_crossfades_without_black_flash(tmp_path):
+    red_plate = tmp_path / "red.png"
+    blue_plate = tmp_path / "blue.png"
+    Image.new("RGB", (64, 48), (220, 20, 20)).save(red_plate)
+    Image.new("RGB", (64, 48), (20, 20, 220)).save(blue_plate)
+    el_a = {
+        "type": "image",
+        "src": str(red_plate),
+        "box": [0, 0, W, H],
+        "fit": "cover",
+        "start_sec": 0.0,
+        "fade_in_sec": 0.0,
+    }
+    el_b = {
+        "type": "image",
+        "src": str(blue_plate),
+        "box": [0, 0, W, H],
+        "fit": "cover",
+        "start_sec": 3.0,
+        "fade_in_sec": 0.5,
+    }
+
+    def sample(lt):
+        cv = _canvas()
+        ctx = _ctx(t=lt / 6.0, local_time=lt)
+        render_element(cv, el_a, ctx)
+        render_element(cv, el_b, ctx)
+        return cv.final().convert("RGB").getpixel((W // 2, H // 2))
+
+    # At start_sec exact boundary, plate A must remain visible (no black flash)
+    r0, _g0, b0 = sample(3.0)
+    assert r0 > 180 and b0 < 40
+    # Mid-fade must blend RED -> BLUE without dipping through black
+    rm, _gm, bm = sample(3.15)
+    assert rm > 30 and bm > 30
+    # End of fade lands on BLUE
+    r1, _g1, b1 = sample(3.5)
+    assert b1 > 180 and r1 < 40
+
+
+def test_image_delayed_beat_has_fresh_ken_burns_motion(tmp_path):
+    plate = tmp_path / "striped.png"
+    im = Image.new("RGB", (128, 128), (10, 10, 10))
+    for x in range(0, 128, 8):
+        for y in range(128):
+            im.putpixel((x, y), (240, 240, 240))
+    im.save(plate)
+    el = {
+        "type": "image",
+        "src": str(plate),
+        "box": [0, 0, W, H],
+        "fit": "cover",
+        "start_sec": 8.0,
+        "fade_in_sec": 0.0,
+        "kb_zoom": 1.25,
+    }
+
+    def render_at(lt):
+        cv = _canvas()
+        ctx = ElementContext(
+            width=W,
+            height=H,
+            t=lt / 10.0,
+            scene_time=lt,
+            local_time=lt,
+            words=[],
+            seed=3,
+            zones=layout_zones(W, H),
+            duration=10.0,
+        )
+        render_element(cv, el, ctx)
+        return cv.final().tobytes()
+
+    assert render_at(8.1) != render_at(9.9)

@@ -653,6 +653,11 @@ def _validate_scene(scene: Any, i: int, errors: list[str]) -> None:
     ):
         errors.append(f"{where}: start_sec must be >= 0")
 
+    for fkey in ("fade_in_sec", "fade_out_sec"):
+        fv = scene.get(fkey)
+        if fv is not None and (not _is_num(fv) or not (0.0 <= float(fv) <= 2.0)):
+            errors.append(f"{where}: {fkey} must be in [0, 2]")
+
     fade_color = scene.get("fade_color")
     if fade_color is not None and not (
         isinstance(fade_color, str) and ACCENT_HEX_RE.match(fade_color)

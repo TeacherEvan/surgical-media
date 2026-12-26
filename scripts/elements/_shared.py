@@ -39,6 +39,7 @@ class ElementContext:
     trauma: float = 0.0
     zones: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)
     base_dir: str | None = None
+    duration: float = 0.0
 
     def __post_init__(self) -> None:
         if not self.zones:

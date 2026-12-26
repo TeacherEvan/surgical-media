@@ -175,11 +175,16 @@ def audit(
     overlap the beat's own query. Reuse counts are reported but do not fail —
     a single hero plate across a handful of beats can be intentional.
     """
-    assets = {}
+    by_rel: dict[str, dict[str, Any]] = {}
+    by_name: dict[str, dict[str, Any]] = {}
     if isinstance(manifest, dict):
         for a in manifest.get("assets") or []:
             if isinstance(a, dict) and str(a.get("file", "")).strip():
-                assets[_basename(a["file"])] = a
+                rel = Path(str(a["file"])).as_posix().lstrip("./")
+                by_rel[rel] = a
+                if not rel.startswith("assets/"):
+                    by_rel[f"assets/{rel}"] = a
+                by_name[_basename(rel)] = a
 
     scenes = [s for s in board.get("scenes") or [] if isinstance(s, dict)]
     detail: list[dict[str, Any]] = []
@@ -199,9 +204,11 @@ def audit(
             continue
         worst = 1.0
         for el in plates:
-            src = _basename(el.get("src", ""))
+            raw_src = str(el.get("src", ""))
+            rel_src = Path(raw_src).as_posix().lstrip("./")
+            src = _basename(raw_src)
             src_counts[src] += 1
-            asset = assets.get(src)
+            asset = by_rel.get(rel_src) or by_name.get(src)
             if asset is None:
                 issues.append(
                     {
@@ -216,6 +223,8 @@ def audit(
             score = overlap_score(expected, asset_tokens(asset))
             worst = min(worst, score)
             if score < min_overlap:
+                vis = scene.get("visual")
+                beat_query = vis.get("query", "") if isinstance(vis, dict) else ""
                 issues.append(
                     {
                         "scene_id": sid,
@@ -223,7 +232,7 @@ def audit(
                         "reason": "off_topic_plate",
                         "detail": (
                             f"query={str(asset.get('query', ''))!r} vs beat="
-                            f"{str((scene.get('visual') or {}).get('query', ''))!r} "
+                            f"{str(beat_query)!r} "
                             f"(overlap {score:.2f} < {min_overlap:.2f})"
                         ),
                     }

@@ -120,3 +120,56 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
 
     (proj / "qc_report.json").unlink()
     assert pc.main(["--project", str(proj)]) == 3
+
+
+def test_short_only_plated_board_passes_beat_sync(tmp_path: Path) -> None:
+    proj = _make_project(tmp_path)
+    short_board = {
+        "scenes": [
+            {
+                "scene_id": "s1",
+                "duration_sec": 3.5,
+                "words": [{"word": "hi", "start": 0.0, "end": 0.5}],
+                "elements": [
+                    {"type": "image", "src": "assets/plate_0.jpg", "start_sec": 0.0}
+                ],
+            }
+        ]
+    }
+    (proj / "board.synced.json").write_text(json.dumps(short_board))
+    result = pc.check_project(proj)
+    beat = next(c for c in result["checks"] if c["check"] == "beat_sync")
+    assert beat["ok"] is True
+
+
+def test_null_elements_and_dangling_mp4_symlink_do_not_crash(tmp_path: Path) -> None:
+    proj = _make_project(tmp_path)
+    bad_board = {
+        "scenes": [
+            {
+                "scene_id": "s1",
+                "duration_sec": 9.0,
+                "words": [
+                    {"word": f"w{i}", "start": i * 0.2, "end": i * 0.2 + 0.1}
+                    for i in range(15)
+                ],
+                "elements": None,
+            }
+        ]
+    }
+    (proj / "board.synced.json").write_text(json.dumps(bad_board))
+    (proj / "dangling.mp4").symlink_to(tmp_path / "does_not_exist.mp4")
+    result = pc.check_project(proj)
+    beat = next(c for c in result["checks"] if c["check"] == "beat_sync")
+    assert beat["ok"] is False
+
+
+def test_credits_qc_md_is_accepted_and_json_out_creates_parent_dirs(
+    tmp_path: Path,
+) -> None:
+    proj = _make_project(tmp_path)
+    (proj / "CREDITS.md").unlink()
+    (proj / "CREDITS_QC.md").write_text("plate_0.jpg — CC BY\n")
+    out = tmp_path / "nested" / "dir" / "report.json"
+    assert pc.main(["--project", str(proj), "--json", str(out)]) == 0
+    assert out.is_file()

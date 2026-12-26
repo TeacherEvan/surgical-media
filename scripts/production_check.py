@@ -23,9 +23,46 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as fh:
+        tmp_path = Path(fh.name)
+        try:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    os.replace(tmp_path, path)
+
+
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        return float(val or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _file_size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
 
 
 def _load_json(path: Path) -> Any:
@@ -86,28 +123,40 @@ def _beat_sync(root: Path, min_long_sec: float, min_words: int) -> tuple[bool, s
     data = _load_json(board)
     if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
         return False, f"{board.name}: unreadable board"
+    if not data["scenes"]:
+        return False, f"{board.name}: board has no scenes"
     long_scenes = 0
+    plated_scenes = 0
     thin: list[str] = []
     for scene in data["scenes"]:
         if not isinstance(scene, dict):
             continue
-        dur = float(scene.get("duration_sec") or 0.0)
+        elements = scene.get("elements")
+        el_list = elements if isinstance(elements, list) else []
+        starts = sorted(
+            {
+                round(_safe_float(el.get("start_sec")), 3)
+                for el in el_list
+                if isinstance(el, dict) and el.get("type") == "image"
+            }
+        )
+        if starts:
+            plated_scenes += 1
+        dur = _safe_float(scene.get("duration_sec"))
         raw_words = scene.get("words")
         words: list[Any] = raw_words if isinstance(raw_words, list) else []
         if dur < min_long_sec or len(words) < min_words:
             continue
         long_scenes += 1
-        starts = sorted(
-            {
-                round(float(el.get("start_sec") or 0.0), 3)
-                for el in scene.get("elements", [])
-                if isinstance(el, dict) and el.get("type") == "image"
-            }
-        )
         if len(starts) < 2:
             thin.append(str(scene.get("scene_id", "?")))
     if long_scenes == 0:
-        return False, f"{board.name}: no long narration scenes to verify"
+        if plated_scenes > 0:
+            return (
+                True,
+                f"{board.name}: {len(data['scenes'])} short scene(s) (< {min_long_sec:g}s), {plated_scenes} plated",
+            )
+        return False, f"{board.name}: no plated scenes to verify"
     if thin:
         return (
             False,
@@ -123,7 +172,7 @@ def _video_formats(root: Path) -> tuple[int, list[str]]:
         for p in sorted(root.rglob("*.mp4"))
         if not any(part.startswith(".") for part in p.relative_to(root).parts)
         and "_work" not in p.as_posix()
-        and p.stat().st_size > 100_000
+        and _file_size(p) > 100_000
     ]
     if not files:
         return 0, []
@@ -180,11 +229,14 @@ def _review_sheet(root: Path) -> tuple[bool, str]:
 
 
 def _credits(root: Path) -> tuple[bool, str]:
-    for name in ("CREDITS.md", "credits.json", "CREDITS.txt"):
+    for name in ("CREDITS.md", "CREDITS_QC.md", "credits.json", "CREDITS.txt"):
         path = root / name
-        if path.is_file() and path.stat().st_size > 0:
-            return True, f"found {name}"
-    return False, "no CREDITS.md / credits.json"
+        try:
+            if path.is_file() and path.stat().st_size > 0:
+                return True, f"found {name}"
+        except OSError:
+            continue
+    return False, "no CREDITS.md / CREDITS_QC.md / credits.json"
 
 
 def check_project(root: Path, min_formats: int = 1) -> dict[str, Any]:
@@ -242,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     result = check_project(Path(args.project), min_formats=max(1, args.min_formats))
     text = json.dumps(result, indent=2)
     if args.json_out:
-        Path(args.json_out).write_text(text + "\n", encoding="utf-8")
+        _atomic_write_text(Path(args.json_out), text + "\n")
     print(text)
     for item in result["checks"]:
         print(

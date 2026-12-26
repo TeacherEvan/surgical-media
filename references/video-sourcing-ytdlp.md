@@ -35,9 +35,10 @@ with `ffprobe`.
    `clips.json` — URL, channel, title, upload date, licence/usage note.
 2. Trim to the quoted moment with ffmpeg (`-ss … -to …`), keep the original file
    for reference.
-3. Wire it into the storyboard: a `clip_plate` element (moving footage
-   composited under the overlays) or extract stills into `assets/` and list them
-   in the manifest — a still needs the same attribution as a photo.
+3. Wire it into the storyboard: a `clip_plate` element (requires a custom
+   compositor per `references/gameplay-footage.md`; stock `render_engine.py`
+   has no video element) or extract stills into `assets/` and list them in the
+   manifest — a still needs the same attribution as a photo.
 4. Credit the channel / video in `CREDITS.md` (and the description), e.g.
    `Source video: <channel> — <title> (URL)`.
 

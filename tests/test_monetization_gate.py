@@ -221,3 +221,13 @@ def test_verify_output_appends_monetization_checks(monkeypatch, tmp_path):
         c["check"] == "assets_license_allowlist" and c["ok"] is False
         for c in report["checks"]
     )
+
+
+def test_static_hold_rejects_empty_and_none_transition():
+    for val in ("", "none"):
+        scene = _scene(duration=4.0)
+        scene["transition"] = val
+        board = _board([scene], fmt=(1080, 1920))
+        assert any(
+            i["rule"] == "retention_static_hold" for i in retention_static_hold(board)
+        )

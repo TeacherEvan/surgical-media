@@ -73,7 +73,7 @@ must exit 0 before a video is called done.
 ## 4. Delivery matrix
 
 - Default news/briefing delivery: 16:9 1920×1080 master **and** 9:16 1080×1920
-  Shorts/Reels, optionnally 4:5 1080×1350 feed — same locked audio timeline,
+  Shorts/Reels, optionally 4:5 1080×1350 feed — same locked audio timeline,
   layout adapted per format, QC each format separately.
 - A Shorts-only intake may ship one format (`--min-formats 1`); everything else
   passes `--min-formats 2`.

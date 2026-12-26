@@ -419,3 +419,30 @@ def test_cli_bad_board_exits_2(tmp_path: Path) -> None:
         )
         == 2
     )
+
+
+def test_wire_explicit_subdirectory_image_preserves_attribution(
+    tmp_path: Path,
+) -> None:
+    assets_dir = tmp_path / "assets"
+    (assets_dir / "curated").mkdir(parents=True)
+    (assets_dir / "curated" / "plate.jpg").write_bytes(b"img")
+    board = _board()
+    board["scenes"][0]["visual"] = {"image": "assets/curated/plate.jpg"}
+    manifest_assets = [
+        {
+            "file": "curated/plate.jpg",
+            "title": "Curated Plate",
+            "attribution": "Author — Curated Plate · CC BY 4.0 · https://example.org",
+        }
+    ]
+    wired, report = aw.wire_board(
+        board,
+        manifest_assets,
+        manifest_dir=assets_dir,
+        board_dir=tmp_path,
+    )
+    plate = wired["scenes"][0]["elements"][1]
+    assert plate["src"] == "assets/curated/plate.jpg"
+    assert plate["attribution"] == manifest_assets[0]["attribution"]
+    assert report[0]["attributed"] is True

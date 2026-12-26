@@ -26,6 +26,8 @@
   "duration_sec": 5.2,                   // required; derives from VO or beat length
   "vo_wav": "audio/cascade.wav",         // absolute, or relative to the storyboard file
   "fade_in_sec": 0.3, "fade_out_sec": 0.4,
+  "transition": "dissolve",              // cut | dissolve | dip_black | flash | slide_left/right/up/down | zoom_punch
+  "transition_sec": 0.75,                // optional, [0, 3]
   "camera": { "zoom_start": 1.0, "zoom_end": 1.06, "pan_x": 0.5, "pan_y": 0.46,
               "easing": "ease_in_out_cubic", "shake_amplitude_px": 11.0 },
   "elements": [ … ],                     // paint order = array order
@@ -34,7 +36,7 @@
 }
 ```
 
-`start_sec` values are auto-assigned sequentially when omitted. `words` are **scene-relative** (0 = scene start); `sfx_events[].t_sec` too. The mixer offsets both by `start_sec`. When edge-tts is reachable, `words` carry the service's measured WordBoundary timestamps (100 ns ticks); offline runs fall back to a syllable-weighted model fit to the measured scene duration.
+`start_sec` values are auto-assigned sequentially when omitted. On `image` elements, `start_sec` delays when a timed beat plate enters (`narration_visual_sync.py`) and cross-dissolves over `fade_in_sec`. `words` are **scene-relative** (0 = scene start); `sfx_events[].t_sec` too. The mixer offsets both by `start_sec`. When edge-tts is reachable, `words` carry the service's measured WordBoundary timestamps (100 ns ticks); offline runs fall back to a syllable-weighted model fit to the measured scene duration.
 
 ## Visual Grammar — how scenes come alive
 

@@ -148,3 +148,28 @@ def test_auto_engine_uses_kokoro_when_installed(monkeypatch, tmp_path):
     board = json.loads(out.read_text(encoding="utf-8"))
     assert board["meta"]["description"].endswith("Voice: kokoro/af_heart.")
     assert board["scenes"][0]["words"] == fake_words
+
+
+def test_weighted_words_rejects_negative_duration():
+    with pytest.raises(ValueError):
+        weighted_words("one", -1.0, [3])
+
+
+def test_tts_align_rejects_duplicate_scene_id(tmp_path):
+    script = tmp_path / "dup.json"
+    script.write_text(
+        json.dumps(
+            {
+                "title": "dup",
+                "scenes": [
+                    {"scene_id": "s1", "narration": "First."},
+                    {"scene_id": "s1", "narration": "Second."},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    rc = align_main(
+        ["--input", str(script), "--output", str(tmp_path / "out.json"), "--offline"]
+    )
+    assert rc == 2

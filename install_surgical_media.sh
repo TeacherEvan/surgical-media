@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install_surgical_media.sh — Installs or refreshes the surgical-media skill cleanly.
 #
-# v3.3.0 is the priority social-video pipeline. Installs:
+# v3.5.0 is the priority social-video pipeline. Installs:
 #   SKILL.md, README.md, LICENSE, AGENTS.md, CHANGELOG.md, SECURITY.md
 #   pyproject.toml, requirements*.txt (so README's install commands work in-place)
 #   scripts/ (all runtime CLIs + ci_gates.sh + engine library)
@@ -22,7 +22,7 @@
 
 set -euo pipefail
 
-VERSION="3.3.0"
+VERSION="3.5.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 install_one_target() {
@@ -57,8 +57,8 @@ install_one_target() {
   done
 
   cp "${SCRIPT_DIR}/scripts/"*.py "${target_dir}/scripts/"
-  cp "${SCRIPT_DIR}/scripts/ci_gates.sh" "${target_dir}/scripts/ci_gates.sh"
-  chmod +x "${target_dir}/scripts/ci_gates.sh"
+  cp "${SCRIPT_DIR}/scripts/ci_gates.sh" "${SCRIPT_DIR}/scripts/setup_kokoro.sh" "${target_dir}/scripts/"
+  chmod +x "${target_dir}/scripts/ci_gates.sh" "${target_dir}/scripts/setup_kokoro.sh"
 
   rm -rf "${target_dir}/scripts/elements"
   cp -r "${SCRIPT_DIR}/scripts/elements" "${target_dir}/scripts/elements"
@@ -123,6 +123,14 @@ install_one_target() {
   }
   grep -q "validate-brief" "${target_dir}/scripts/job_cli.py" || {
     echo "[install_surgical_media] ERROR: v3.3.0 job_cli.py missing in ${target_dir}" >&2
+    exit 3
+  }
+  grep -q "def sync_board" "${target_dir}/scripts/narration_visual_sync.py" || {
+    echo "[install_surgical_media] ERROR: v3.5.0 narration_visual_sync.py missing in ${target_dir}" >&2
+    exit 3
+  }
+  grep -q "def check_project" "${target_dir}/scripts/production_check.py" || {
+    echo "[install_surgical_media] ERROR: v3.5.0 production_check.py missing in ${target_dir}" >&2
     exit 3
   }
   echo "[install_surgical_media] Verified v${VERSION} in ${target_dir}."

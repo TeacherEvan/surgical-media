@@ -667,3 +667,11 @@ def test_threejs_scenes_module_syntax_and_update() -> None:
     )
     assert res.returncode == 0, res.stderr
     assert res.stdout.strip() == "5"
+
+
+def test_no_personal_home_paths_in_tracked_config_and_skill_length() -> None:
+    for rel in ("opencode.json", "references/mcp-toolkit.md"):
+        text = (REPO / rel).read_text(encoding="utf-8")
+        assert "/home/" not in text, f"{rel} must not contain personal /home/ paths"
+    skill_lines = (REPO / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    assert len(skill_lines) <= 300, f"SKILL.md is {len(skill_lines)} lines (> 300)"

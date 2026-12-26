@@ -469,7 +469,11 @@ def _check_subject_imagery(
             for el in scene.get("elements", []) or []:
                 if isinstance(el, dict) and el.get("type") == "image":
                     shown.add(Path(str(el.get("src", ""))).name)
-        unused = [str(a.get("file")) for a in assets if str(a.get("file")) not in shown]
+        unused = [
+            str(a.get("file"))
+            for a in assets
+            if Path(str(a.get("file", ""))).name not in shown
+        ]
         if unused:
             findings.append(
                 _f(

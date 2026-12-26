@@ -22,6 +22,7 @@ import argparse
 import math
 import os
 import random
+import sys
 import tempfile
 import wave
 from array import array
@@ -619,9 +620,22 @@ def build_master_wav(
         vo = read_wav_mono(sc["vo_wav"], RATE) if sc.get("vo_wav") else []
         if vo:
             any_vo = True
-            limit = min(len(vo), max(0, n - start))
+            scene_n = max(0, round(float(sc["duration_sec"]) * RATE))
+            limit = min(len(vo), scene_n, max(0, n - start))
+            if len(vo) > scene_n:
+                sid = sc.get("scene_id", "?")
+                print(
+                    f"audio_dsp: warning — scene {sid!r} vo_wav ({len(vo) / RATE:.2f}s) "
+                    f"exceeds duration_sec ({float(sc['duration_sec']):.2f}s); clamping at scene boundary",
+                    file=sys.stderr,
+                )
+            fade_n = min(limit, int(0.02 * RATE)) if len(vo) > scene_n else 0
+            fade_start = limit - fade_n
             for j in range(limit):
-                vo_mix[start + j] += vo[j]
+                sample = vo[j]
+                if fade_n > 0 and j >= fade_start:
+                    sample *= (limit - j) / fade_n
+                vo_mix[start + j] += sample
 
     ml: list[float] = []
     mr: list[float] = []

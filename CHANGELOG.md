@@ -28,6 +28,46 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
   tools on this host" (auto-editor 31.13.0, scenedetect 0.7.4, yt-dlp, ffmpeg).
 - `references/lessons-learned.md` §14.
 
+### Audit & Hardening (2026-12-26)
+- **Beat-swap crossfade & Ken Burns (`elements/media.py`, `elements/_shared.py`, `render_engine.py`):**
+  timed plates (`start_sec > 0`) now cross-dissolve over existing canvas content
+  instead of blending from black, skip `reveal <= 0`, and compute beat-relative
+  Ken Burns progress using `ElementContext.duration`.
+- **PII & host-path cleanup (`opencode.json`, `references/mcp-toolkit.md`):**
+  removed personal `/home/<user>/...` paths in favor of portable command names.
+- **`narration_visual_sync.py` hardening:** set-based `mention_anchors` (prevents
+  singular/plural self-collision), `clean_word` punctuation/possessive stripping,
+  `beats_from_text` anchor forwarding, `urlsplit` in `_site_name`, canonical
+  `_format_license` (`pdm` → Public Domain, `cc0`, no duplicate versions),
+  deep-copied board input, `assets/` double-prefix guard, atomic JSON writes,
+  and exit-2 handling on unreadable boards.
+- **Audio VO boundary clamping (`audio_dsp.py`, `style_apply.py`):**
+  `build_master_wav` clamps overlong `vo_wav` stems at `duration_sec` with a
+  20 ms fade-out and stderr warning; `style_apply` warns when clamping an
+  intro scene that already carries `vo_wav`.
+- **Schema ↔ validator parity:** added `kokoro_voice` and per-scene
+  `voice`/`kokoro_voice` to `schemas/script.schema.json`; normalized CRLF → LF in
+  `schemas/storyboard.schema.json`; validated `fade_in_sec`/`fade_out_sec` in
+  `[0, 2]` in `storyboard.py`; added duplicate `scene_id` rejection,
+  `stdin=DEVNULL`, and atomic output writes in `tts_align.py`.
+- **Subdirectory manifest matching:** aligned `style_lint.py`, `asset_wire.py`,
+  and `relevance_gate.py` so subdirectory manifest `file` entries resolve
+  consistently without false positives or crashes on non-dict `visual` fields.
+- **`production_check.py`, `render_engine.py`, `monetization_gate.py`, `kokoro_voice.py`:**
+  short-scene-only plated boards pass `beat_sync`, null `elements` / dangling
+  MP4 symlinks handled safely, `CREDITS_QC.md` accepted, atomic `--json` write;
+  `_blend_transition` endpoint fast paths + `contextlib.suppress(OSError)`;
+  `monetization_gate._scene_moves` ignores `""`/`"none"` transitions;
+  `kokoro_voice` rejects negative duration and writes output WAV atomically.
+- **Docs & skill budget:** trimmed `SKILL.md` to 215 lines (≤ 300), synced
+  `v3.5.0` across `pyproject.toml`, `README.md`, `install_surgical_media.sh`,
+  `AGENTS.md`, `docs/project-plan.md`, and fixed `references/video_fast_path.md`
+  SRT offset, `references/music-video-pitfalls.md` link, `references/lessons-learned.md`,
+  `references/production-protocol.md`, `references/video-sourcing-ytdlp.md`,
+  and `references/storyboard-guide.md`.
+- **Tests & audit:** 935 tests passing (`ci_gates.sh` 13/13 green); surgical
+  audit health score improved from `80/100` (`MODERATE`) to `98/100` (`LOW`).
+
 ## [v3.4.0] — 2026-12-26
 
 ### Production protocol + gate

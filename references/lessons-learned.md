@@ -126,14 +126,14 @@ pills). Rule: **photograph first, boxless stroked text only.**
 
 ## 9. Script and environment gotchas found in live runs
 
-- `script.schema.json` uses `unevaluatedProperties: false` and rejects a script-level `kokoro_voice` field even though `tts_align` reads it. Pass `--kokoro-voice af_heart` on the CLI instead; keep `voice` only if it is a real edge-tts name.
+- `script.schema.json` uses `unevaluatedProperties: false`; `kokoro_voice` and scene-level `voice`/`kokoro_voice` were added to `script.schema.json` in v3.5.0. Pass `--kokoro-voice af_heart` on the CLI or set `kokoro_voice` in the script.
 - `style_apply` enforces the shorts intro cap (1.75 s) by rewriting the hook's `duration_sec` while its Kokoro VO stem stays ~8 s. That clips narration into the next beat. Fix by rewriting the hook to <= 3 s, regenerating that one stem with `kokoro_voice.py`, restoring its measured `words`/`duration_sec`, and recomputing every `start_sec` sequentially. Never raise the platform cap to hide it.
 - Call the Kokoro venv helper from a clean `terminal` shell, not from an `execute_code` kernel: the kernel environment can inject a Python path that breaks the venv's numpy import (`No module named numpy._core._multiarray_umath`), causing `tts_align` to silently fall back to offline WPM estimates. After any align run, assert `voiced` count equals scene count and each `duration_sec >= vo_wav` length.
 - `tts_align --assets-manifest` can wire a plate from the wrong beat (round-robin)
   even when the manifest holds a matching query. After align, print `scene_id → image.src`
   and diff against each scene's `visual.query`; replace `src`/`attribution` per scene id
   from the manifest before `style_apply`.
-- `relevance_gate` matches manifest assets to board plates by basename, but `style_lint --manifest` compares each manifest `file` value to the set of image `src` basenames. A manifest with `curated/x.jpg` or `assets/curated/x.jpg` against a board `src` of `assets/curated/x.jpg` reports all plates `unused_assets`; pass `style_lint` a basename-only QC manifest (`file: x.jpg`), keep board-relative paths for `relevance_gate` / `pipeline_preflight`, and emit `CREDITS_QC.md` with basenames.
+- `relevance_gate` and `style_lint --manifest` (fixed in v3.5.0) both match manifest entries to board `image.src` by basename (or relative path), while `qc_gate --credits` still requires `CREDITS_QC.md` with exact `assets[].file` strings.
 - Visually curate fetched plates with a contact sheet before wiring: a search for "Ebola treatment health worker" returned a labeled facility floor-plan diagram, not a photograph. Replace it with a real treatment-unit photograph rather than shipping the diagram.
 - **Chromium-backed tests need a non-hidden TMPDIR on this host.** Snap Chromium cannot write its profile / `SingletonLock` under a hidden temp path (`TMPDIR=~/.hermes/cache/scratch`), so the live Three.js and SVG tests fail with `assert None == plate_dir` while the pure tests pass. Re-run with `TMPDIR=/tmp` (the env prefix only) before treating those failures as code bugs; never move the tests' temp outputs into a repo dir.
 
@@ -198,8 +198,8 @@ pills). Rule: **photograph first, boxless stroked text only.**
   `~/.config/opencode/opencode.jsonc` plus auto-scanned `~/.claude/skills` and
   `~/.agents/skills`; `$HOME` is NOT expanded in `skills.paths` (log: `skill path not
   found <cwd>/$HOME/...`) — use an absolute path. Duplicate copies emit "duplicate
-  skill name" and can drift (v3.1 vs v3.2 seen); after editing a surgical-* skill run
-  `~/.hermes/scripts/sync-surgical-skills.sh sync`.
+  skill name" and can drift (v3.1 vs v3.2 seen); after editing this skill run
+  `./scripts/sync-skill.sh sync` (and `./scripts/sync-skill.sh verify`).
 - Hermes compaction replaces loaded skill text with `[SKILL_PRUNED]` and collapses
   turns; after any compaction re-read SKILL.md before continuing. OpenCode's video
   projects came out larger because its sessions ran the full loop for hours (gates

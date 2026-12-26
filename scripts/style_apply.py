@@ -122,6 +122,13 @@ def apply_style(
             duration = float(scene.get("duration_sec", 0.0))
             if duration < lo - 0.01 or duration > hi + 0.01:
                 new = round((lo + hi) / 2.0, 3)
+                if scene.get("vo_wav") and new < duration:
+                    print(
+                        f"style_apply: warning — scene {scene.get('scene_id', i)!r} clamped "
+                        f"from {duration:.2f}s to {new:.2f}s while vo_wav is attached; "
+                        "re-voice or shorten intro narration",
+                        file=sys.stderr,
+                    )
                 _rescale_timing(scene, duration, new)
                 _change(changes, f"scenes/{i}/duration_sec", duration, new)
                 scene["duration_sec"] = new

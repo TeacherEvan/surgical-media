@@ -37,6 +37,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -340,6 +341,7 @@ def synthesize_kokoro_voice(
         proc = subprocess.run(
             cmd,
             check=True,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=300,
@@ -502,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
     out_dir_resolved = args.output.resolve().parent
 
     scenes_out = []
+    seen_scene_ids: set[str] = set()
     for idx, raw in enumerate(scenes_in):
         scene_id = str(raw.get("scene_id") or f"scene_{idx + 1:02d}")
         if not SCENE_ID_RE.match(scene_id):
@@ -510,6 +513,13 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
+        if scene_id in seen_scene_ids:
+            print(
+                f"tts_align: duplicate scene_id {scene_id!r}",
+                file=sys.stderr,
+            )
+            return 2
+        seen_scene_ids.add(scene_id)
         narration = str(raw.get("narration") or "").strip()
         if not narration:
             print(f"tts_align: scene {scene_id!r} has empty narration", file=sys.stderr)
@@ -670,7 +680,24 @@ def main(argv: list[str] | None = None) -> int:
         )
     storyboard = assign_start_times(storyboard)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(storyboard, indent=2), encoding="utf-8")
+    payload_text = json.dumps(storyboard, indent=2)
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-8",
+        dir=args.output.parent,
+        prefix=f".{args.output.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as fh:
+        tmp_out = Path(fh.name)
+        try:
+            fh.write(payload_text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        except Exception:
+            tmp_out.unlink(missing_ok=True)
+            raise
+    os.replace(tmp_out, args.output)
 
     filler = [
         str(sc.get("scene_id"))

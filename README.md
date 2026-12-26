@@ -1,4 +1,4 @@
-# Surgical Media (`v3.3.0`)
+# Surgical Media (`v3.5.0`)
 
 **The priority pipeline for surgical-media content generation.** A deterministic, QC-gated,
 research-backed workflow that turns a topic prompt into a social-ready MP4 — mandatory
@@ -59,11 +59,12 @@ read `references/specs-licensing-compliance.md` and re-check live platform rules
 
 | Component | Purpose |
 | :--- | :--- |
-| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.3.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
+| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.5.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
 | [`scripts/fetch_scene_assets.py`](scripts/fetch_scene_assets.py) | Per-beat licensed imagery acquisition: derives one query per scene, dedupes, merges into one manifest |
 | [`scripts/asset_wire.py`](scripts/asset_wire.py) | Missing link: scores manifest plates against narration/`visual.query`/brief anchors, strips placeholder filler, inserts credited subject imagery into board |
 | [`scripts/relevance_gate.py`](scripts/relevance_gate.py) | Mandatory beat-to-image relevance gate: fails on untracked or off-topic plates (provenance vs beat query) |
-| [`scripts/narration_visual_sync.py`](scripts/narration_visual_sync.py) | Splits multi-sentence scenes into visual beats with per-plate `start_sec`, topic-matched from the manifest |
+| [`scripts/narration_visual_sync.py`](scripts/narration_visual_sync.py) | Splits multi-sentence scenes into visual beats with per-plate `start_sec` and mention anchors, topic-matched from the manifest |
+| [`scripts/production_check.py`](scripts/production_check.py) | Production-protocol delivery gate: audits preflight/relevance/qc reports, beat sync, multi-format exports, review sheet, and credits |
 | [`examples/photo_essay_storyboard.json`](examples/photo_essay_storyboard.json) | Image-first rendering reference — subject plates on every scene, no 3D slop |
 | [`references/specs-licensing-compliance.md`](references/specs-licensing-compliance.md) | Platform caps, dual 9:16 safe boxes, 2026 copyright/AI rules, commercial TTS + renderer licenses |
 | [`references/style-and-architecture.md`](references/style-and-architecture.md) | 7-style execution matrix, single locked timeline, originality gate |
@@ -116,15 +117,17 @@ Or everything, in one call: `bash scripts/ci_gates.sh`
 
 ### Verification (local-first)
 
-- **No hosted CI by choice.** GitHub Actions was billing-locked (jobs never started), so the workflow was removed 2026-11-18 rather than left as a permanent red check. `scripts/ci_gates.sh` is the enforced standard and runs on every change: storyboard validation → ruff → format → `mypy --strict` → full `pytest` suite → schema metaschema → example-vs-schema validation → thumbnail smoke gate → draft render + ffprobe QC → advisory `style_lint` → production-job examples → measured loudness/dead-air/safe-zone audit (12 gates). Run it before pushing; its green exit *is* this repo's quality bar. Install the toolchain with `requirements-dev.txt`.
+- **No hosted CI by choice.** GitHub Actions was billing-locked (jobs never started), so the workflow was removed 2026-11-18 rather than left as a permanent red check. `scripts/ci_gates.sh` is the enforced standard and runs on every change: storyboard validation → ruff → format → `mypy --strict` → full `pytest` suite → schema metaschema → example-vs-schema validation → thumbnail smoke gate → draft render + ffprobe QC → advisory `style_lint` → production-job examples → measured loudness/dead-air/safe-zone audit → `conform.py` (13 gates). Run it before pushing; its green exit *is* this repo's quality bar. Install the toolchain with `requirements-dev.txt`.
 - `main` is protected on GitHub: required linear history, force-push and branch deletion blocked, enforced for admins too. Direct fast-forward pushes remain allowed (the current flow).
 - The decision is recorded in [ADR 0002](docs/adr/0002-local-first-verification.md). An optional GitLab mirror ([`.gitlab-ci.yml`](.gitlab-ci.yml)) executes the identical script once a project is imported: **New project → Import project → Repository by URL** → paste this repo's URL → create. Optionally enable *Settings → Repository → Mirroring* to auto-sync `main`. The mirror is **configured, not verified** — do not treat its presence as a green pipeline until one passes.
 
-## Install as a Skill
+## Install / Sync as a Skill
 
 ```bash
-./install_surgical_media.sh [target_dir]   # default: ~/.hermes/skills/creative/surgical-media
-./install_surgical_media.sh --all-agents   # sync to Hermes/OpenCode, Antigravity, Agents, Claude, Codex
+./scripts/sync-skill.sh sync               # canonical mirror sync to all local agent installs
+./scripts/sync-skill.sh verify             # byte-identical verification across targets
+./install_surgical_media.sh [target_dir]   # standalone install (default: ~/.hermes/skills/creative/surgical-media)
+./install_surgical_media.sh --all-agents   # standalone sync to Hermes/OpenCode, Antigravity, Agents, Claude, Codex
 ```
 
 ## Security

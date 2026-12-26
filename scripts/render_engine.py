@@ -18,6 +18,7 @@ yuv420p, fps, resolution and A/V duration parity. A failed QC exits 3.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import gc
 import json
@@ -139,6 +140,10 @@ def _blend_transition(
     zoom_punch (new scene lands with a scale punch).
     """
     a = max(0.0, min(1.0, float(alpha)))
+    if a <= 0.0:
+        return prev
+    if a >= 1.0:
+        return cur
     w, h = cur.size
     if mode in ("dip_black", "dip_to_black"):
         black = Image.new("RGB", (w, h), (0, 0, 0))
@@ -477,6 +482,7 @@ def _paint_scene_frame(
         trauma=trauma,
         zones=zones,
         base_dir=base_dir,
+        duration=float(scene["duration_sec"]),
     )
     for el in scene.get("elements", []):
         render_element(cv, el, ctx)
@@ -1179,10 +1185,8 @@ def render(args: argparse.Namespace) -> int:
         return 4
     finally:
         if proc.stdin is not None and not proc.stdin.closed:
-            try:
+            with contextlib.suppress(OSError):
                 proc.stdin.close()
-            except OSError:
-                pass
         if proc.poll() is None:
             proc.terminate()
             try:

@@ -87,6 +87,8 @@ MUTATIONS = {
     "unknown visual key": lambda d: d["scenes"][0].update(visual={"bogus": 1}),
     "visual not object": lambda d: d["scenes"][0].update(visual="photo"),
     "bad visual_intent": lambda d: d["meta"].update(visual_intent="slop"),
+    "bad fade_in_sec": lambda d: d["scenes"][0].update(fade_in_sec=-0.5),
+    "bad fade_out_sec": lambda d: d["scenes"][0].update(fade_out_sec=5.0),
 }
 
 
@@ -172,3 +174,24 @@ def test_script_schema_accepts_visual_art_direction():
     assert list(validator.iter_errors(script)) == []
     script["scenes"][0]["visual"]["kind"] = "hologram"
     assert list(validator.iter_errors(script))
+
+
+def test_script_schema_accepts_kokoro_and_scene_voices():
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads(
+        (REPO / "schemas" / "script.schema.json").read_text(encoding="utf-8")
+    )
+    validator = jsonschema.Draft202012Validator(schema)
+    script = {
+        "title": "voice test",
+        "kokoro_voice": "af_heart",
+        "scenes": [
+            {
+                "scene_id": "s1",
+                "narration": "Line one.",
+                "voice": "en-US-AriaNeural",
+                "kokoro_voice": "af_bella",
+            }
+        ],
+    }
+    assert list(validator.iter_errors(script)) == []

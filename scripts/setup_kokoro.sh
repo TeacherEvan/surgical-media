@@ -17,7 +17,7 @@ VOICE_URL="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/ma
 VOICES="af_heart,af_bella,af_nicole,af_sky,am_adam,am_eric,am_michael,bm_george"
 
 mkdir -p "$HOME_DIR"
-export PATH="$HOME/.hermes/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.hermes/bin:$PATH"
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "setup_kokoro: uv is required (https://docs.astral.sh/uv/)" >&2
@@ -37,7 +37,8 @@ uv pip install --python "$PY" kokoro-onnx >/dev/null
 
 if [ ! -s "$HOME_DIR/model_quantized.onnx" ]; then
   echo "setup_kokoro: downloading quantised model (~89 MB)"
-  curl -L --fail --silent --show-error -o "$HOME_DIR/model_quantized.onnx" "$MODEL_URL"
+  curl -L --fail --silent --show-error -o "$HOME_DIR/model_quantized.onnx.part" "$MODEL_URL"
+  mv "$HOME_DIR/model_quantized.onnx.part" "$HOME_DIR/model_quantized.onnx"
 fi
 
 IFS=',' read -ra NAMES <<< "$VOICES"
@@ -45,7 +46,8 @@ for name in "${NAMES[@]}"; do
   if [ ! -s "$HOME_DIR/$name.bin" ]; then
     echo "setup_kokoro: downloading voice $name"
     curl -L --fail --silent --show-error \
-      -o "$HOME_DIR/$name.bin" "$VOICE_URL/$name.bin"
+      -o "$HOME_DIR/$name.bin.part" "$VOICE_URL/$name.bin"
+    mv "$HOME_DIR/$name.bin.part" "$HOME_DIR/$name.bin"
   fi
 done
 

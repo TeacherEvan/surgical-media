@@ -97,6 +97,8 @@ The `storyboard.json` from `tts_align.py` contains per-scene `words[]` arrays wi
 
 ### Python Extraction
 
+`words[]` timestamps are **scene-relative** (0 = scene start), so add each scene's `start_sec` offset:
+
 ```python
 import json
 
@@ -114,13 +116,16 @@ with open("storyboard.json") as f:
 
 srt_lines = []
 idx = 1
+cursor = 0.0
 for scene in sb["scenes"]:
+    offset = float(scene.get("start_sec", cursor))
     for w in scene.get("words", []):
         srt_lines.append(str(idx))
-        srt_lines.append(f"{fmt(w['start'])} --> {fmt(w['end'])}")
+        srt_lines.append(f"{fmt(offset + w['start'])} --> {fmt(offset + w['end'])}")
         srt_lines.append(w["word"])
         srt_lines.append("")
         idx += 1
+    cursor = offset + float(scene.get("duration_sec", 0.0))
 
 with open("captions.srt", "w") as f:
     f.write("\n".join(srt_lines))

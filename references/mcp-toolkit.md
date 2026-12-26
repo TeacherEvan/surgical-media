@@ -34,10 +34,10 @@ must come from environment variables (`{env:HF_TOKEN}`, `{env:TINYFISH_API_KEY}`
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "blender": { "type": "local", "command": ["/home/leandi-duplessis/.local/bin/mcp-for-blender"], "enabled": true },
+    "blender": { "type": "local", "command": ["mcp-for-blender"], "enabled": true },
     "chrome-devtools": { "type": "local", "command": ["npx", "-y", "chrome-devtools-mcp@latest"], "enabled": true },
     "firecrawl": { "type": "remote", "url": "https://mcp.firecrawl.dev/v2/mcp-oauth", "enabled": true },
-    "GitKraken": { "type": "local", "command": ["/home/leandi-duplessis/.config/Cursor/User/globalStorage/eamodio.gitlens/gk", "mcp", "--host=opencode", "--source=gitlens", "--scheme=cursor"], "enabled": true },
+    "GitKraken": { "type": "local", "command": ["<path-to-gitlens-gk>", "mcp", "--host=opencode", "--source=gitlens", "--scheme=cursor"], "enabled": true },
     "huggingface": { "type": "remote", "url": "https://huggingface.co/mcp", "headers": { "Authorization": "Bearer {env:HF_TOKEN}" }, "enabled": true },
     "supabase": { "type": "remote", "url": "https://mcp.supabase.com/mcp?project_ref={env:SUPABASE_PROJECT_REF}&features=docs,account,database", "enabled": true },
     "tinyfish": { "type": "remote", "url": "https://agent.tinyfish.ai/mcp?source=tinyfish_cli&client=opencode", "headers": { "X-API-Key": "{env:TINYFISH_API_KEY}" }, "enabled": true }

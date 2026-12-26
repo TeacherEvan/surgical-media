@@ -339,15 +339,27 @@ def wire_board(
         anchor = anchor_for_scene(brief, scene_index)
         scene_text = _scene_text(scene, f"{subject} {anchor}".strip())
         if explicit:
+            explicit_resolved = (board_dir / explicit).resolve()
             match = next(
                 (
                     a
                     for a in pool
-                    if str(a.get("file")) == Path(explicit).name
-                    or str(manifest_dir / str(a.get("file"))) == explicit
+                    if (manifest_dir / str(a.get("file", ""))).resolve()
+                    == explicit_resolved
+                    or str(a.get("file", "")) == explicit
                 ),
                 None,
             )
+            if match is None:
+                explicit_name = Path(explicit).name
+                match = next(
+                    (
+                        a
+                        for a in pool
+                        if Path(str(a.get("file", ""))).name == explicit_name
+                    ),
+                    None,
+                )
             credit = visual.get("attribution")
             if match is not None:
                 plate = image_element(

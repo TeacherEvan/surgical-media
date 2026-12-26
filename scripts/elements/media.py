@@ -97,12 +97,19 @@ def paint_image(
         return
     lt = ctx.local_time - start_sec
 
-    progress = ease_out_expo(_smoothstep(0.0, 1.0, ctx.t))
-    kb_zoom = float(el.get("kb_zoom", 1.08))
-    zoom = 1.0 + (kb_zoom - 1.0) * progress
-
     fade_in = max(0.0, float(el.get("fade_in_sec", 0.6)))
     reveal = 1.0 if fade_in <= 0.0 else ease_out_expo(_smoothstep(0.0, fade_in, lt))
+    if reveal <= 0.0:
+        return
+
+    if start_sec > 0.0:
+        rem = (ctx.duration - start_sec) if ctx.duration > start_sec else max(1.0, lt)
+        beat_t = min(1.0, max(0.0, lt / max(1e-6, rem)))
+        progress = ease_out_expo(_smoothstep(0.0, 1.0, beat_t))
+    else:
+        progress = ease_out_expo(_smoothstep(0.0, 1.0, ctx.t))
+    kb_zoom = float(el.get("kb_zoom", 1.08))
+    zoom = 1.0 + (kb_zoom - 1.0) * progress
 
     fit = str(el.get("fit", "cover"))
     if fit == "backdrop_blur":
@@ -171,7 +178,8 @@ def paint_image(
         )
 
     if reveal < 1.0:
-        tile = Image.blend(Image.new("RGB", (bw, bh), (0, 0, 0)), tile, reveal)
+        under = cv.image.crop((bx0, by0, bx1, by1))
+        tile = Image.blend(under, tile, reveal)
 
     # backdrop_blur applies radius to the foreground plate only
     radius = 0.0 if fit == "backdrop_blur" else float(el.get("radius", 0.0))

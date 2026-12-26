@@ -1,8 +1,8 @@
 # Music-driven video: acquisition, edit language and scope
 
 Scope: a brief with a song as the master audio, including story-driven cuts and motion treatments.
-For generated/animated visuals, hand off to `visual-production-pipeline` →
-`references/ai-video-generation.md`; this file covers the image-first and assembly path.
+For generated/animated visuals, hand off to `visual-production-pipeline` (its
+ai-video-generation guide); this file covers the image-first and assembly path.
 
 ## Read the whole brief before choosing a pipeline
 - A forwarded conversation is a requirements document, not background colour. Extract every

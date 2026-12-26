@@ -244,3 +244,39 @@ def test_build_master_wav_mixes_real_sfx_wav(tmp_path):
     with wave.open(str(out), "rb") as w:
         frames = array("h", w.readframes(w.getnframes()))
     assert max(abs(s) for s in frames) > 0
+
+
+def test_build_master_wav_truncates_overlong_vo_stem_at_scene_boundary(
+    tmp_path, capsys
+):
+    vo_wav = tmp_path / "long_vo.wav"
+    samples = array(
+        "h",
+        [int(0.6 * 32767) for _ in range(audio_dsp.RATE)],  # 1.0 s loud stem
+    )
+    with wave.open(str(vo_wav), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(audio_dsp.RATE)
+        w.writeframes(samples.tobytes())
+
+    out = tmp_path / "clamped.wav"
+    audio_dsp.build_master_wav(
+        [
+            {
+                "scene_id": "intro",
+                "start_sec": 0.0,
+                "duration_sec": 0.5,
+                "vo_wav": str(vo_wav),
+            },
+            {"scene_id": "next", "start_sec": 0.5, "duration_sec": 0.5},
+        ],
+        out,
+    )
+    assert "clamping at scene boundary" in capsys.readouterr().err
+    with wave.open(str(out), "rb") as w:
+        frames = array("h", w.readframes(w.getnframes()))
+    second_half = frames[
+        audio_dsp.RATE :
+    ]  # stereo interleaved: 0.5s * 2 channels * RATE
+    assert max(abs(s) for s in second_half) == 0

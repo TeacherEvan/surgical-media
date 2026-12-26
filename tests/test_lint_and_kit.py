@@ -201,3 +201,17 @@ def test_lint_unused_assets_flagged_with_manifest(tmp_path):
     assert unused and "never_shown.jpg" in unused[0]["message"]
     # without the manifest flag the rule stays silent
     assert not [f for f in style_lint.lint_board(b) if f["rule"] == "unused_assets"]
+
+
+def test_lint_unused_assets_handles_subdirectory_manifest_files(tmp_path):
+    b = _board()
+    b["scenes"][0]["elements"].append(
+        {"type": "image", "src": "assets/curated/shown.jpg", "attribution": "A"}
+    )
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({"assets": [{"file": "curated/shown.jpg"}]}),
+        encoding="utf-8",
+    )
+    findings = style_lint.lint_board(b, manifest)
+    assert not [f for f in findings if f["rule"] == "unused_assets"]
