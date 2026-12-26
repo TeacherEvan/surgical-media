@@ -156,7 +156,7 @@
           "fade_in_sec": { "type": "number", "minimum": 0, "maximum": 2 },
           "fade_out_sec": { "type": "number", "minimum": 0, "maximum": 2 },
           "fade_color": { "type": "string", "pattern": "^(#[0-9A-Fa-f]{6}|@[a-z0-9_]+)$" },
-          "transition": { "type": "string", "enum": ["cut", "dissolve"] },
+          "transition": { "type": "string", "enum": ["cut", "dissolve", "dip_black", "flash", "slide_left", "slide_right", "slide_up", "slide_down", "zoom_punch"] },
           "transition_sec": { "type": "number", "minimum": 0, "maximum": 3 },
           "silent_beat": { "type": "boolean", "default": false },
           "camera": {

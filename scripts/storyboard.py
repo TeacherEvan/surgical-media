@@ -41,7 +41,17 @@ VALID_SFX = {
     "soft_chime",
     "thud",
 }
-VALID_TRANSITIONS = {"cut", "dissolve"}
+VALID_TRANSITIONS = {
+    "cut",
+    "dissolve",
+    "dip_black",
+    "flash",
+    "slide_left",
+    "slide_right",
+    "slide_up",
+    "slide_down",
+    "zoom_punch",
+}
 VALID_PAD_STYLES = {"room_tone", "drone", "pastel_harp"}
 KNOWN_ELEMENTS = {
     "background",

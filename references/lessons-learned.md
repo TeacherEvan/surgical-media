@@ -178,3 +178,52 @@ pills). Rule: **photograph first, boxless stroked text only.**
   music credit, AI disclosure) kept ≤5,000 chars; full attributions in the pinned
   comment / `CREDITS.md`. Thumbnail 1280×720 built from three licensed photos plus
   Anton/Archivo Black display type.
+
+## 13. Narration ↔ visual beat sync + platform parity
+
+- `tts_align` + `style_apply` leave roughly one plate per scene; a 10–17 s scene with
+  2–3 sentences then stares at one image. After `style_apply` run
+  `scripts/narration_visual_sync.py --board storyboard.styled.json --manifest
+  assets/manifest.json --out storyboard.synced.json --report sync_report.json` — it
+  splits each scene at sentence boundaries from `words[]` (long sentences at commas;
+  max 4.5 s per beat, short fragments merged) and gives every beat its own `image`
+  element with `start_sec` on the beat's first word (`elements/media.py` honours
+  `start_sec`, defaults to 0 for old boards). Plates come only from the scene's own
+  query pool (tokens within 1 of the best match) — never single-token off-topic
+  filler. Reject a scene whose report row shows `beats == 1` but 2+ sentences.
+- Gate finished projects with `python3 scripts/production_check.py --project <dir>`
+  (preflight/relevance/qc ok, long scenes carry ≥2 timed plates, review contact
+  sheet, credits, export formats via `--min-formats`). Exit 0 before delivery.
+- Platform parity: OpenCode reads `skills.paths` from
+  `~/.config/opencode/opencode.jsonc` plus auto-scanned `~/.claude/skills` and
+  `~/.agents/skills`; `$HOME` is NOT expanded in `skills.paths` (log: `skill path not
+  found <cwd>/$HOME/...`) — use an absolute path. Duplicate copies emit "duplicate
+  skill name" and can drift (v3.1 vs v3.2 seen); after editing a surgical-* skill run
+  `~/.hermes/scripts/sync-surgical-skills.sh sync`.
+- Hermes compaction replaces loaded skill text with `[SKILL_PRUNED]` and collapses
+  turns; after any compaction re-read SKILL.md before continuing. OpenCode's video
+  projects came out larger because its sessions ran the full loop for hours (gates
+  repeated, subagents, multi-format), not because of the model (free flash-tier).
+
+## 14. Editing polish: transitions, mention-synced plates, neat credits, footage
+
+- Scene-level transitions: `render_engine` honours `scene["transition"]` with
+  `scene["transition_sec"]` (default 0.75): `cut`, `dissolve`, `dip_black`,
+  `flash`, `slide_left`/`right`/`up`/`down` (push), `zoom_punch`. Vary at least
+  two per video — repeated hard cuts read like a slideshow. Inside a scene,
+  image swaps stay `fade_in_sec` cross-fades plus Ken Burns drift.
+- Mention anchors: `narration_visual_sync.py` now cuts a beat at any word that
+  uniquely names one manifest asset (query/title token, plural tolerated) and
+  puts that plate on screen at that word's `start_sec`; `sync_report.json` lists
+  them under `mentions`. Every named person/object needs its own manifest entry
+  and a `visual.query` naming it, or the name falls through to a generic plate.
+- On-screen credits were a long "creator — title · licence · URL" line that
+  wrapped and blurred the picture. `format_attribution` now returns the short
+  credit (`creator · licence · source site`, no URL/title) and
+  `format_attribution_full` keeps the complete reference for CREDITS.md /
+  CREDITS_QC.md.
+- Footage: `yt-dlp` (`/usr/bin/yt-dlp`) pulls interviews, press conferences and
+  official clips — recipes in `references/video-sourcing-ytdlp.md`. Installed
+  uv tools: `auto-editor` 31.13.0 (~/.local/bin/auto-editor — automatic
+  silence/motion cuts, `--export` EDL) and `scenedetect` 0.7.4
+  (~/.local/bin/scenedetect — shot-boundary detection for downloaded footage).

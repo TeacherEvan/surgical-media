@@ -146,13 +146,38 @@ def _split_long(words: list[JsonDict], max_beat: float) -> list[list[JsonDict]]:
     return out
 
 
+def _anchor_split(words: list[JsonDict], anchors: set[str]) -> list[list[JsonDict]]:
+    """Split a run of words when one of them names an asset (a mention anchor)."""
+    if not anchors or len(words) < 2:
+        return [words]
+    out: list[list[JsonDict]] = []
+    cur: list[JsonDict] = []
+    for i, w in enumerate(words):
+        tok = clean_word(w.get("word", "")).lower()
+        if i > 0 and tok in anchors:
+            if cur:
+                out.append(cur)
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        out.append(cur)
+    return out
+
+
 def split_beats(
     words: list[JsonDict] | None,
     duration: float,
     max_beat: float = 4.5,
     min_beat: float = 1.5,
+    anchors: set[str] | None = None,
 ) -> list[JsonDict]:
-    """Turn timed words into visual beats {start, end, text}."""
+    """Turn timed words into visual beats {start, end, text}.
+
+    ``anchors`` is an optional set of lowercase words that name a specific
+    asset/manifest entry (e.g. a person or object). A beat is cut at the first
+    word of such a mention so the matching image can appear at that exact word.
+    """
     good: list[JsonDict] = [
         dict(w)
         for w in (words or [])
@@ -174,6 +199,11 @@ def split_beats(
     chunks: list[list[JsonDict]] = []
     for s in sentences:
         chunks.extend(_split_long(s, max_beat))
+    if anchors:
+        anchored: list[list[JsonDict]] = []
+        for c in chunks:
+            anchored.extend(_anchor_split(c, anchors))
+        chunks = anchored
 
     beats: list[JsonDict] = []
     for i, c in enumerate(chunks):
@@ -185,18 +215,23 @@ def split_beats(
         )
         if end <= start:
             end = start + 0.1
-        beats.append(
-            {
-                "start": round(start, 3),
-                "end": round(end, 3),
-                "text": " ".join(str(w.get("word", "")) for w in c),
-            }
-        )
+        beat: JsonDict = {
+            "start": round(start, 3),
+            "end": round(end, 3),
+            "text": " ".join(str(w.get("word", "")) for w in c),
+        }
+        if anchors:
+            tok = clean_word(c[0].get("word", "")).lower()
+            if tok in anchors:
+                beat["anchor"] = tok
+        beats.append(beat)
 
     merged: list[JsonDict] = []
     for b in beats:
         if (
             merged
+            and not b.get("anchor")
+            and not merged[-1].get("anchor")
             and (b["end"] - b["start"]) < min_beat
             and (b["end"] - merged[-1]["start"]) <= max_beat
         ):
@@ -271,7 +306,62 @@ def scene_pool(scene: JsonDict, assets: list[JsonDict]) -> list[JsonDict]:
     return [a for s, a in scored if s >= max(1, top - 1)]
 
 
+def mention_anchors(pool: list[JsonDict]) -> dict[str, str]:
+    """Map a distinctive word (person/object name) to the one asset that names it.
+
+    Only tokens that occur in exactly one asset of the pool qualify, so a
+    common word can never hijack a beat.
+    """
+    counts: dict[str, int] = {}
+    owners: dict[str, str] = {}
+    for a in pool:
+        file = str(a.get("file", ""))
+        blob = f"{a.get('query', '')} {a.get('title', '')}"
+        for t in tokens(blob):
+            if len(t) < 4:
+                continue
+            for variant in (t, t + "s"):
+                counts[variant] = counts.get(variant, 0) + 1
+                owners.setdefault(variant, file)
+    return {t: owners[t] for t, c in counts.items() if c == 1}
+
+
+def _site_name(url: str) -> str:
+    """Readable source-site label from a source URL (for the on-screen credit)."""
+    host = url.split("//", 1)[-1].split("/", 1)[0].lower().strip()
+    if not host:
+        return ""
+    if "wikimedia" in host:
+        return "Wikimedia Commons"
+    if "wikipedia" in host:
+        return "Wikipedia"
+    return host.removeprefix("www.")
+
+
 def format_attribution(asset: JsonDict) -> str:
+    """Short, non-obstructing on-screen credit: creator · licence · source site.
+
+    The URL and the full file title are kept out of the frame (they made the
+    old credit line long enough to wrap/blur); full references live in
+    CREDITS.md / CREDITS_QC.md.
+    """
+    creator = str(asset.get("creator") or asset.get("author") or "Unknown").strip()
+    lic = str(asset.get("license") or "").strip()
+    ver = str(asset.get("license_version") or "").strip()
+    lic_name = ""
+    if lic:
+        lic_name = (
+            ("CC " + lic.upper() + (" " + ver if ver else "")).strip()
+            if not lic.upper().startswith("CC")
+            else (lic + (" " + ver if ver else ""))
+        )
+    site = _site_name(str(asset.get("source_url") or asset.get("url") or ""))
+    parts = [p for p in (creator, lic_name, site) if p]
+    return " · ".join(parts)
+
+
+def format_attribution_full(asset: JsonDict) -> str:
+    """Full reference line (creator — title · licence · URL) for credits files."""
     creator = str(asset.get("creator") or asset.get("author") or "Unknown").strip()
     title = str(asset.get("title") or asset.get("file") or "").strip()
     lic = str(asset.get("license") or "").strip()
@@ -307,9 +397,11 @@ def sync_board(
         dur = float(scene.get("duration_sec") or 0.0)
         if dur <= 0:
             continue
+        pool = scene_pool(scene, assets)
+        anchors = mention_anchors(pool)
         words = scene.get("words") or []
         beats = (
-            split_beats(words, dur, max_beat, min_beat)
+            split_beats(words, dur, max_beat, min_beat, anchors=set(anchors))
             if words
             else beats_from_text(
                 str(scene.get("narration", "")), dur, max_beat, min_beat
@@ -337,7 +429,6 @@ def sync_board(
             continue
         template.pop("attribution", None)
         template.pop("start_sec", None)
-        pool = scene_pool(scene, assets)
         orig_pool = [
             (e.get("src"), e.get("attribution"))
             for e in els
@@ -350,7 +441,15 @@ def sync_board(
             el["start_sec"] = 0.0 if i == 0 else b["start"]
             el["fade_in_sec"] = 0.45
             el["kb_zoom"] = round(1.06 + 0.04 * ((i + idx) % 3) / 2.0, 3)
-            asset = pick_asset(b["text"], pool, used)
+            asset: JsonDict | None = None
+            anchor_tok = b.get("anchor")
+            if anchor_tok and anchor_tok in anchors:
+                asset = next(
+                    (a for a in pool if str(a.get("file", "")) == anchors[anchor_tok]),
+                    None,
+                )
+            if asset is None:
+                asset = pick_asset(b["text"], pool, used)
             if asset is None and pool:
                 # same-subject rotation: an unused scene-pool plate, else reuse in order
                 cands = [a for a in pool if a.get("file") not in used] or pool
@@ -378,6 +477,11 @@ def sync_board(
                 "scene_id": scene.get("scene_id", idx),
                 "beats": len(beats),
                 "images": [e.get("src", "") for e in new_images],
+                "mentions": [
+                    {"token": b["anchor"], "start": b["start"]}
+                    for b in beats
+                    if b.get("anchor")
+                ],
             }
         )
     report = {
@@ -387,6 +491,7 @@ def sync_board(
         ),
         "beats": total_beats,
         "image_elements": total_imgs,
+        "mentions": sum(len(p.get("mentions", [])) for p in per_scene),
         "per_scene": per_scene,
     }
     return board, report

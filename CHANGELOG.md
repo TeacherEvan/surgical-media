@@ -9,6 +9,44 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
 (`bash scripts/ci_gates.sh`) are the enforced standard; the GitLab mirror
 (`.gitlab-ci.yml`) is configured, not verified.
 
+## [v3.5.0] — 2026-12-26
+
+### Editing polish — transitions, mention sync, neat credits, footage tools
+- Scene transitions in `render_engine.py`: `scene.transition` + `transition_sec`
+  now support `dissolve`, `dip_black`, `flash`, `slide_left/right/up/down` and
+  `zoom_punch` (previously only `dissolve`). `storyboard.schema.json` enum and
+  `storyboard.VALID_TRANSITIONS` updated to match. Covered by
+  `tests/test_transitions.py`.
+- `narration_visual_sync.py` mention anchors: a word that uniquely names one
+  manifest asset cuts its own beat at that word's `start_sec` and pulls that
+  plate; report adds `mentions`.
+- On-screen credit shortened by `format_attribution` (`creator · licence ·
+  source site`, no URL/title); `format_attribution_full` keeps the full line for
+  credits files.
+- New `references/video-sourcing-ytdlp.md` (yt-dlp recipes, licence guardrails);
+  SKILL.md: transitions paragraph, mention anchors bullet, "Editing & footage
+  tools on this host" (auto-editor 31.13.0, scenedetect 0.7.4, yt-dlp, ffmpeg).
+- `references/lessons-learned.md` §14.
+
+## [v3.4.0] — 2026-12-26
+
+### Production protocol + gate
+- New `scripts/production_check.py`: audits a project directory against the
+  delivery contract — preflight/relevance/qc reports ok, long narration scenes
+  carry ≥2 timed plates, a review contact sheet exists, credits exist, and the
+  required number of rendered formats is present (`--min-formats`). Exit 0/3.
+  Covered by `tests/test_production_check.py`.
+- New `references/production-protocol.md` and `SKILL.md` "Step 8 — Production
+  protocol (delivery contract)": research fan-out, script draft → revision,
+  Step 5b beat sync, multi-format delivery matrix, gate cadence after every
+  board edit, review loop (v1→v4), lessons write-back, and re-reading SKILL.md
+  after context compaction.
+- New `references/platform-parity.md`: measured OpenCode-vs-Hermes trace
+  comparison and the trace-audit recipes (opencode.db session_v2, Hermes
+  state.db). OpenCode's `skills.paths` `$HOME` bug documented.
+- `references/lessons-learned.md` §13: beat sync, production_check, platform
+  parity and compaction reload.
+
 ## [v3.3.0] — 2026-12-26
 
 ### Beat-level narration ↔ visual sync

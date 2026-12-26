@@ -128,6 +128,56 @@ def frame_counts(scenes: list[dict[str, Any]], fps: int) -> list[int]:
     return counts
 
 
+def _blend_transition(
+    prev: Image.Image, cur: Image.Image, alpha: float, mode: str
+) -> Image.Image:
+    """Blend the previous scene's tail frame into the incoming scene frame.
+
+    ``mode`` is a per-scene ``transition`` value; ``alpha`` runs 0→1 over
+    ``transition_sec``. Supported modes (beyond a plain ``cut``):
+    dissolve/crossfade, dip_black, flash, slide_left/right/up/down (push),
+    zoom_punch (new scene lands with a scale punch).
+    """
+    a = max(0.0, min(1.0, float(alpha)))
+    w, h = cur.size
+    if mode in ("dip_black", "dip_to_black"):
+        black = Image.new("RGB", (w, h), (0, 0, 0))
+        if a < 0.5:
+            return Image.blend(prev, black, a * 2.0)
+        return Image.blend(black, cur, (a - 0.5) * 2.0)
+    if mode in ("flash", "white_flash"):
+        white = Image.new("RGB", (w, h), (255, 255, 255))
+        if a < 0.35:
+            return Image.blend(prev, white, a / 0.35)
+        return Image.blend(white, cur, (a - 0.35) / 0.65)
+    if mode in ("slide_left", "slide_right", "slide_up", "slide_down"):
+        dx = round(a * w)
+        dy = round(a * h)
+        out = Image.new("RGB", (w, h))
+        if mode == "slide_right":
+            out.paste(prev, (dx, 0))
+            out.paste(cur, (dx - w, 0))
+        elif mode == "slide_up":
+            out.paste(prev, (0, -dy))
+            out.paste(cur, (0, h - dy))
+        elif mode == "slide_down":
+            out.paste(prev, (0, dy))
+            out.paste(cur, (0, dy - h))
+        else:  # slide_left: the new scene pushes in from the right
+            out.paste(prev, (-dx, 0))
+            out.paste(cur, (w - dx, 0))
+        return out
+    if mode in ("zoom_punch", "zoom"):
+        scale = 1.0 + 0.16 * (1.0 - a)
+        zw, zh = max(w, int(w * scale)), max(h, int(h * scale))
+        zoomed = cur.resize((zw, zh), Image.Resampling.BICUBIC)
+        left = (zw - w) // 2
+        top = (zh - h) // 2
+        zoomed = zoomed.crop((left, top, left + w, top + h))
+        return Image.blend(prev, zoomed, a)
+    return Image.blend(prev, cur, a)
+
+
 def trauma_at(scene: dict[str, Any], local_time: float, fps: int) -> float:
     """Replay the frame loop's trauma model deterministically for a single instant."""
     events = sorted(
@@ -1031,7 +1081,7 @@ def render(args: argparse.Namespace) -> int:
             transition_mode = str(scene.get("transition", "cut")).lower()
             transition_sec = (
                 float(scene.get("transition_sec", 0.75))
-                if transition_mode == "dissolve"
+                if transition_mode not in ("cut", "", "none")
                 else 0.0
             )
             last_scene_frame: Image.Image | None = None
@@ -1070,7 +1120,9 @@ def render(args: argparse.Namespace) -> int:
                     alpha = ease_in_out_cubic(
                         max(0.0, min(1.0, local_time / transition_sec))
                     )
-                    frame = Image.blend(prev_scene_tail, frame, alpha)
+                    frame = _blend_transition(
+                        prev_scene_tail, frame, alpha, transition_mode
+                    )
 
                 if local_idx == n_frames - 1:
                     last_scene_frame = frame.copy()

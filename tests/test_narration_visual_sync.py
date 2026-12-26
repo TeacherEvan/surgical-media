@@ -155,7 +155,68 @@ def test_sync_board_keeps_attribution_per_plate():
     imgs = [e for e in out["scenes"][0]["elements"] if e["type"] == "image"]
     for e in imgs:
         assert e.get("attribution"), e
-        assert "http" in e["attribution"]
+        assert "CC BY" in e["attribution"]
+        assert "Wikimedia Commons" in e["attribution"]
+        assert "http" not in e["attribution"], "on-screen credit must not show the URL"
+
+
+def test_format_attribution_is_short_and_no_url():
+    s = nvs.format_attribution(_assets()[0])
+    assert "Sgroey" in s and "CC BY-SA 4.0" in s and "Wikimedia Commons" in s
+    assert "http" not in s and ".jpg" not in s
+    full = nvs.format_attribution_full(_assets()[0])
+    assert "http" in full and "Altona" in full
+
+
+def test_mention_anchor_splits_beat_at_the_named_word():
+    words = _words("The Houthis claimed attacks on three sites after the strike.")
+    beats = nvs.split_beats(words, duration=4.0, anchors={"houthis"})
+    anchored = [b for b in beats if b.get("anchor") == "houthis"]
+    assert anchored, beats
+    assert anchored[0]["text"].startswith("Houthis")
+    assert anchored[0]["start"] == words[1]["start"]
+
+
+def test_mention_anchor_uses_the_asset_that_names_the_mention():
+    board = {
+        "scenes": [
+            _scene(
+                narration="The Houthis claimed attacks on three sites. The group is based in Yemen.",
+                words=_words(
+                    "The Houthis claimed attacks on three sites. The group is based in Yemen."
+                ),
+                visual={"kind": "photo", "query": "Houthi movement Yemen rebels"},
+            )
+        ]
+    }
+    assets = [
+        {
+            "file": "curated/houthi_rebels.jpg",
+            "query": "Houthi movement rebels",
+            "title": "Houthi fighters rally",
+            "creator": "X",
+            "license": "by",
+            "license_version": "4.0",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Houthi.jpg",
+        },
+        {
+            "file": "curated/yemen_city.jpg",
+            "query": "Yemen city street",
+            "title": "Sanaa skyline",
+            "creator": "Y",
+            "license": "by",
+            "license_version": "4.0",
+            "source_url": "https://commons.wikimedia.org/wiki/File:Sanaa.jpg",
+        },
+    ]
+    out, report = nvs.sync_board(board, assets)
+    els = out["scenes"][0]["elements"]
+    imgs = [e for e in els if e["type"] == "image"]
+    hit = [e for e in imgs if e.get("src") == "assets/curated/houthi_rebels.jpg"]
+    assert hit, [e.get("src") for e in imgs]
+    # the plate that names the mention starts at the mention word's timestamp
+    assert hit[-1].get("start_sec") is not None
+    assert report["mentions"] >= 1
 
 
 def test_sync_board_skips_single_beat_scene():
