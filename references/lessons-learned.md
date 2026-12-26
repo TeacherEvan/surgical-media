@@ -91,8 +91,11 @@ Practical rules:
   than defending the previous attempt.
 - The user writes in enthusiastic/all-caps broken English when frustrated; it is
   not a request for clarification. Respond calmly and concretely.
-- `qc_gate`'s `no_dead_air` may flag one natural ~0.7 s narration pause. That is an
-  advisory; do not add a synthetic pad to silence it (clean-audio invariant wins).
+- `qc_gate`'s `no_dead_air` can flag one natural ~0.64–0.7 s narration pause, and an `ok: false`
+  report fails `production_check.py` — do not ship it. Never add a synthetic pad. Fix without
+  re-rendering: extract the 48 kHz audio (`-vn -ac 2 -ar 48000 -c:a pcm_s16le`), cut ~60 ms out of
+  the silence in the WAV, remux `-c:v copy -c:a aac -b:a 192k -ar 48000 -ac 2 -shortest`, then
+  re-run `qc_gate` (expect 0 silences).
 
 ## 6. Credits & disclosure for this workflow
 

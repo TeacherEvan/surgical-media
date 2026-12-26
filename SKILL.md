@@ -105,7 +105,10 @@ before **any** render (or `pipeline_preflight.py --manifest …`) and inspect a 
 **Transitions (per-scene).** `scene.transition` (`cut`, `dissolve`, `dip_black`, `flash`,
 `slide_left/right/up/down`, `zoom_punch`) + `transition_sec` (default 0.75 s). Vary at least two
 kinds across the video; zero `fade_in_sec` on the incoming scene and `fade_out_sec` on the previous
-scene around transitions so edge fades do not turn them into fades-from-black.
+scene around transitions so edge fades do not turn them into fades-from-black. Adding a new mode is
+a three-place edit — `render_engine._blend_transition`, the `transition` enum in
+`schemas/storyboard.schema.json`, and `storyboard.VALID_TRANSITIONS` (preflight validates through
+the last two: a missing entry fails `storyboard_valid`).
 
 `storyboard.styled.json` is the locked timeline. Estimate → thumbnails → render:
 ```bash
@@ -206,9 +209,13 @@ for snap-Chromium browser tests (`references/lessons-learned.md`).
 
 - `style_apply` can clamp scene 0 shorter than its `vo_wav` if outside the intro window; re-voice or shorten narration and recompute `start_sec`.
 - YouTube descriptions cap at 5,000 chars (keep full attributions in `CREDITS.md`, short credits in description); `qc_gate --credits` needs `CREDITS_QC.md` with exact `assets[].file` strings.
-- Strict QC `no_dead_air` fails silences > 0.61 s (`ok: false` fails `production_check.py`); trim internal Kokoro silences cleanly in the 48 kHz master WAV, never pad with synth audio.
+- Strict QC `no_dead_air` fails silences > 0.61 s (`ok: false` fails `production_check.py`); a lone
+  ~0.64–0.7 s internal Kokoro pause is fixed without re-rendering: extract the 48 kHz audio, cut
+  ~60 ms out of the pause in the WAV, remux `-c:v copy -c:a aac -ar 48000 -ac 2 -shortest`, re-run
+  `qc_gate`. Never pad with synth audio.
 - `style_apply` on `youtube_long` sets `caption_style: editorial` (pill near y≈1000); switch to `sticker` + boxless `kinetic_captions` (`bg_color: "none"`, `y_anchor: 0.80`, `attribution_y: 132`) for strict 16:9 safe-band compliance.
 - Run `render_engine.py` sequentially; never treat a growing MP4 without `ffprobe` duration as done; treat Trash as intentional rejection; never re-split `words[]` token streams.
+- After editing any script that writes the board (`narration_visual_sync`, `style_apply`, `asset_wire`), regenerate the board and check one changed field (e.g. an `attribution` string) before starting the full render — a stale board silently renders the old content for the whole 20-minute run.
 
 ## References
 
