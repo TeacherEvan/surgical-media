@@ -21,15 +21,15 @@ Entrypoint for surgical-media docs. The contract is code + `tests/`; these docum
 
 - [`audits/initial-baseline.md`](audits/initial-baseline.md) — Wave 0 audit (capability inventory, measured baseline)
 - [`audits/surgical-media-surgical-audit-2026-11-22.md`](audits/surgical-media-surgical-audit-2026-11-22.md) — Principal-10 surgical audit & post-remediation delta (40 → 97/100)
+- [`audits/surgical-media-surgical-audit-2026-12-26.md`](audits/surgical-media-surgical-audit-2026-12-26.md) — Principal-10 surgical audit & post-remediation delta (v3.5.0, 80 → 98/100) · [SARIF 2.1.0](audits/surgical-media-surgical-audit-2026-12-26.sarif)
 - [`plans/Surgical_Media_3.0_Master_Implementation_Plan.md`](plans/Surgical_Media_3.0_Master_Implementation_Plan.md) — proposal (Waves 2–5 deferred)
 - [`../references/job-workflow.md`](../references/job-workflow.md) — CLI + lifecycle
 
 ## Design history (input, not contract)
 
-- [`plans/Conversation with Gemini.txt`](plans/Conversation%20with%20Gemini.txt) — multi-engine design conversation behind ADR 0003
 - `../Concept/` — original pipeline design transcript
 
-## Priority pipeline (v3.2.0 — image-first)
+## Priority pipeline (v3.5.0 — image-first)
 
 - [`../SKILL.md`](../SKILL.md) — the single entry point: 8-step image-first orchestration from intake to QC
 - [`../references/specs-licensing-compliance.md`](../references/specs-licensing-compliance.md) — platform caps, dual 9:16 safe boxes, 2026 copyright/AI rules, model licenses
@@ -48,7 +48,7 @@ Entrypoint for surgical-media docs. The contract is code + `tests/`; these docum
 ## Project surfaces
 
 - [`../README.md`](../README.md) — human manual (quick start, repo map, verification, licensing)
-- [`../SKILL.md`](../SKILL.md) — agent manifest (≤120 lines: stages, invariants, gotchas)
+- [`../SKILL.md`](../SKILL.md) — agent manifest (≤300 lines: stages, invariants, gotchas)
 - [`../AGENTS.md`](../AGENTS.md) — agent working rules (repo shape, commands, hard-won invariants)
 - [`../SECURITY.md`](../SECURITY.md) — scope + reporting paths
 - [`../LICENSE`](../LICENSE) — MIT
