@@ -145,9 +145,49 @@ callback/loop. Long-form: 3–10 s thematic cold-open; close with payoff, one CT
 
 Use captured stills in `image` elements (with beat `visual.query` in the manifest) plus custom
 `elements[]` (`clip_plate`) composited via `SupersampledCanvas` + `elements.render_element`.
-Hand-build `words[]` on a 120 BPM beat grid (0.5 s multiples); `youtube_long` enforces 3–10 s
-intro text, outro CTA regex + credit, and `style.preset == intake.style_preset`. Details:
-`references/gameplay-footage.md`.
+Hand-build `words[]` on a grid derived from the score's measured BPM (120 BPM = 15 frames/beat,
+144 BPM = 12.5 frames/beat); `youtube_long` enforces 3–10 s intro text, outro CTA regex + credit,
+and `style.preset == intake.style_preset`.
+**Order `elements[]` image-first** (`image`, `clip_plate`, then captions/tags): `image` is an
+opaque full-bleed plate, so a caption or `source_tag` listed before it is overpainted on plate
+scenes and in `--thumbnails` (the clip renderer skips `image` when painting a clip scene).
+Schema caps for gameplay boards: `audio.music_level` ≤ 0.5 and `sfx_events[].sfx` must be one of
+the nine enum names (`thud`/`pop`/`chime`/`whoosh`/`trauma`/...) — put the real recording in
+`wav` and keep `intensity` in 0.1–1.0; a non-enum name like `explosion` fails `storyboard_valid`.
+**HUD-bearing capture → keep `camera.zoom` at `(1.0, 1.0)` on every clip scene.** The clip
+renderer implements the camera zoom by cropping the decoded frame, so a 1.03–1.14 push-in slices
+the in-game HUD, kill feed and weapon label off the frame edges (they sit in the outer ~1 % of the
+frame). Keep push-ins for HUD-less plates only; the `camera` object must still exist.
+**Staged rivals read as a live match:** leave the game's own MatchHud visible, feed rival
+`NetworkedBike` proxies through the real roster + state broadcasts, send kills through the real
+kill broadcast, and tag every scene `REAL IN-ENGINE · offline capture · scripted rivals` — never
+bare "REAL GAMEPLAY", "LIVE" or "FREE" unless the README states it.
+**Two board asserts before the long render:** every avi's `[in_frame, in_frame+frames)` ranges are
+disjoint across scenes (`relevance_gate` only counts reused plates, not partial clip replays), and
+a read-only audit pass (subagent) checks scene `duration_sec` against `clip_plate.frames`, range
+overlaps and caption numbers against the repo README — that audit catches a hook-window
+`style_apply` rewrite and unverifiable claims before a 7-minute render.
+Details: `references/gameplay-footage.md`.
+
+## Step 6c — Photo-essay boards (full-bleed photography, 16:9 long-form)
+
+For a person/brand promo built from the subject's own photo archive, the board is 30–40 short
+single-sentence scenes, one full-bleed plate each. Author `assets/manifest.json` yourself (own
+photos: `license: "project-owned"`, short `attribution`), pin `visual.image` per scene and keep
+`visual.query` equal to the asset's `query`.
+**`assets[].file` is relative to the manifest's directory** (`curated/x.jpg`; `asset_wire` prefixes
+`assets/` itself — `assets/curated/x.jpg` renders `assets/assets/curated/x.jpg`).
+After `narration_visual_sync` run a post-pass — dedupe repeated `src`, overwrite `attribution`,
+set caption colours, doc `fit: "backdrop_blur"`, vary camera, second timed plate for long scenes —
+then gate. Kokoro word budget (~2.7 words/s → 480–500 words for 180 s), the strict-gate fix
+table (`centered_hero` / `single_easing` / `unused_assets` / `off_topic_plate`), `beat_sync`
+≥2-plate rule and render timings are in `references/photo-essay-boards.md`.
+**Promo boards ship with layers, not just plates.** A gated photo board is still a narrated
+slideshow: add a synthesized music bed (`audio.music_wav` + `music_level` 0.30, duck 0.72),
+per-scene `transition` (`tts_align` leaves none → hard cuts), `source_tag` section kickers and a
+contact end card (email / portfolio / WhatsApp), and make sure the outro narration contains a CTA
+keyword (`link`, `watch`, `follow` …) or `style_apply` appends `[CTA: follow/subscribe]` to the
+spoken text. Recipes for all four: `references/photo-essay-boards.md` §7.
 
 ## Step 7 — Hard QC gate (image-first is enforced)
 
@@ -162,7 +202,12 @@ python3 scripts/thumbnail_gen.py --storyboard storyboard.synced.json --out publi
 or brief `visual_assets` are unused. `style_lint` flags `no_subject_imagery`, `low_visual_coverage`,
 `placeholder_visual`, `unused_assets`. Inspect `qc_frames/*_audit.png` for safe-box compliance.
 **Telegram delivery:** send MP4s via `MEDIA:/absolute/path` (50 MiB cap — verify bytes; encode
-`-crf 31 -preset slow -c:a copy` review copy if needed).
+`-crf 31 -preset slow -c:a copy` review copy if needed). A video upload that times out is dropped
+silently: the photo in the same message arrives, `~/.hermes/logs/gateway.log` records
+`video <name> unconfirmed (it may already be in the chat, not resending): Timed out`, and nothing
+is retried. After every send grep that log for the filename; when it is unconfirmed, encode a
+smaller copy (~25 MB at 1080p: `-preset medium -crf 31 -pix_fmt yuv420p -c:a aac -b:a 128k
+-movflags +faststart`) and send it as the only MEDIA line of its own message.
 **Explicit image-count requests:** count distinct `elements[].src` in the final board; add
 beat-specific plates with staggered `start_sec`/`fade_in_sec` (never static grids or off-topic padding).
 
@@ -207,6 +252,7 @@ for snap-Chromium browser tests (`references/lessons-learned.md`).
 
 ## Gotchas
 
+- `style_apply` can also **stretch** scene 0 to the platform hook window (e.g. 1.67 s → 6.5 s from `hook_max_sec`). On a hand-built gameplay board that silently desyncs every `clip_plate.frames` from its scene `duration_sec` and the total frame count, and the clip renderer dies with `clip ended early at frame N`. After styling, read `style_changes.json` for any `scenes/0/duration_sec` edit, assert `sum(round(duration*30)) == sum(clip_plate.frames)`, and author scene 0 at ≥ the hook length (or give it enough footage) before rendering.
 - `style_apply` can clamp scene 0 shorter than its `vo_wav` if outside the intro window; re-voice or shorten narration and recompute `start_sec`.
 - YouTube descriptions cap at 5,000 chars (keep full attributions in `CREDITS.md`, short credits in description); `qc_gate --credits` needs `CREDITS_QC.md` with exact `assets[].file` strings.
 - Strict QC `no_dead_air` fails silences > 0.61 s (`ok: false` fails `production_check.py`); a lone
@@ -216,7 +262,15 @@ for snap-Chromium browser tests (`references/lessons-learned.md`).
 - `style_apply` on `youtube_long` sets `caption_style: editorial` (pill near y≈1000); switch to `sticker` + boxless `kinetic_captions` (`bg_color: "none"`, `y_anchor: 0.80`, `attribution_y: 132`) for strict 16:9 safe-band compliance.
 - Run `render_engine.py` sequentially; never treat a growing MP4 without `ffprobe` duration as done; treat Trash as intentional rejection; never re-split `words[]` token streams.
 - After editing any script that writes the board (`narration_visual_sync`, `style_apply`, `asset_wire`), regenerate the board and check one changed field (e.g. an `attribution` string) before starting the full render — a stale board silently renders the old content for the whole 20-minute run.
+- `render_thumbnails` / `contact_sheet.py` paint `image` elements opaquely — a caption or tag placed before the `image` in `elements[]` disappears from stills and thumbnails. Run `--thumbnails` and eyeball them before any long render; a 1080p gameplay render (2× SSAA, per-frame clip decode) runs ~3.5 fps, so 45 s ≈ 7 min.
+- When the brief asks for a finished video ("create … and send it"), an intermediate stage — captures done, board green — is not a stopping point: finish render → QC → delivery in the same pass. Ending the turn with "say go and I'll render" reads as quitting.
+- Light-ground style presets (`punchy_pop` for `style: comedic`, `soft_clay`) resolve `kinetic_captions` to dark ink: on full-bleed photos captions come out near-black. Set explicit caption props per scene (cream ink + dark stroke, `bg_color: "none"`; recipe in `references/photo-essay-boards.md`).
+- `narration_visual_sync` re-emits the same plate at every beat when a scene's pool holds one asset (it re-fades and re-zooms → pumping), and its `format_attribution` prints `CC PROJECT-OWNED · host` for project-owned plates: dedupe consecutive same-`src` images and overwrite `attribution` in a post-pass.
+- `production_check._find_board` picks the last `*synced*.json` alphabetically — a `storyboard.synced.pre.json` backup outranks the real board; name backups `*.bak`. Its `beat_sync` needs ≥2 distinct image `start_sec` on scenes ≥5 s with ≥10 words, and adding a second plate requires widening `scene.visual.query` so `relevance_gate` (≥0.25 overlap) passes for every plate.
+- Background shell redirects are noclobber: `python3 … > render.log` fails with "cannot overwrite existing file" when the log exists — the run never starts and the stale log reads like a fresh failure. `rm -f render.log` first in the same command.
+- strict `style_lint` on plain photo boards also trips `centered_hero` (drop the explicit `box` key on image elements; the renderer defaults to full frame) and `single_easing` (vary `camera.easing`/`zoom_end`/pan per scene).
+- `ffmpeg -vf fps=1/5,…,tile` contact sheets can show black tiles at seconds whose real frame is fine — confirm with `ffmpeg -ss <t> -frames:v 1` before chasing a black frame.
 
 ## References
 
-`references/lessons-learned.md` · `references/production-protocol.md` · `references/platform-parity.md` · `references/video-sourcing-ytdlp.md` · `references/music-video-pitfalls.md` · `references/gameplay-footage.md` · `references/mcp-toolkit.md` · `references/specs-licensing-compliance.md` · `{style-and-architecture,pipeline-scripts,render-templates,storyboard-guide,archetypes,ffmpeg-encoding,job-workflow,video_fast_path}.md` · `examples/photo_essay_storyboard.json`.
+`references/lessons-learned.md` · `references/production-protocol.md` · `references/platform-parity.md` · `references/video-sourcing-ytdlp.md` · `references/music-video-pitfalls.md` · `references/gameplay-footage.md` · `references/photo-essay-boards.md` · `references/mcp-toolkit.md` · `references/specs-licensing-compliance.md` · `{style-and-architecture,pipeline-scripts,render-templates,storyboard-guide,archetypes,ffmpeg-encoding,job-workflow,video_fast_path}.md` · `examples/photo_essay_storyboard.json`.

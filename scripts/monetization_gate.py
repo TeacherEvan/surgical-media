@@ -37,7 +37,7 @@ MANIFEST_DEFAULT = REPO / "assets" / "manifest.json"
 # Commercial-safe allowlist for monetized social output. CC-BY-SA applies to
 # share-alike outputs; CC-BY and PDM are commercial-remixable; AI-generated
 # assets are allowed and disclose via publish_kit.
-LICENSE_ALLOWLIST = {"cc0", "pdm", "by", "by-sa", "ai-generated"}
+LICENSE_ALLOWLIST = {"cc0", "pdm", "by", "by-sa", "ai-generated", "project-owned"}
 ATTRIBUTION_REQUIRED_LICENSES = frozenset({"by", "by-sa"})
 
 # Adversarial-phrasing triggers (consumers: political/news narrations).

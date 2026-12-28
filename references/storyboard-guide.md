@@ -197,7 +197,7 @@ HUD cards (`blender_hybrid` / `threejs_hybrid`) are placed by `scripts/layout_so
 
 ## `sfx_events`
 
-`trauma` — camera-shake only (no audio). For sound effects, supply a real recorded WAV file via `{"t_sec": 1.2, "sfx": "pop", "wav": "assets/real_hit.wav", "intensity": 0.7}`. Procedural synthesized SFX without `wav` are muted by default in `render_engine.py` and hard-rejected by `pipeline_preflight.py`.
+`trauma` — camera-shake only (no audio). For sound effects, supply a real recorded WAV file via `{"t_sec": 1.2, "sfx": "pop", "wav": "assets/real_hit.wav", "intensity": 0.7}`. `sfx` must always be one of the nine enum names (`pop`, `whoosh`, `chime`, `type_click`, `error_buzz`, `confirm`, `trauma`, `soft_chime`, `thud`) even when `wav` points at a recorded file — pick the closest enum value, never the file's name (`"explosion"` fails `storyboard_valid`); `intensity` must be 0.1–1.0. Procedural synthesized SFX without `wav` are muted by default in `render_engine.py` and hard-rejected by `pipeline_preflight.py`.
 
 ## Genre painters
 
@@ -221,7 +221,7 @@ Reference boards: `examples/ref_horse_tinder.json` (swipe_card, phone_frame, typ
 
 Three built-in, mostly-advisory tools. For ads revenue the losers are: **0% CTR thumbnails**, **synthetic-looking physics-driven stock fills**, and **non-commercial stock in paid videos** — guards against all three.
 
-- `scripts/monetization_gate.py` — `monetization_gate.py --board storyboard.json --manifest assets/manifest.json --script script.json`. Runs: commercial-license firewall (`LICENSE_ALLOWLIST` = cc0/pdm/by/by-sa/ai-generated; hard-blocks by-nc*, by-nd*, pd, missing/unknown — assets with allowlisted licenses still need `attribution`), asset file existence, adversarial narration scan (fabricated quotes, defamation, election/medical misinformation → ERROR), `retention_static_hold` (ERROR when >3.0 s @9:16 / >6.0 s @16:9 without motion/SFX — add a camera move, typewriter, pulse, or SFX). ERRORs fail the export when wired into `verify_output.py` (`--manifest`/`--script`); run manually to audit beforehand.
+- `scripts/monetization_gate.py` — `monetization_gate.py --board storyboard.json --manifest assets/manifest.json --script script.json`. Runs: commercial-license firewall (`LICENSE_ALLOWLIST` = cc0/pdm/by/by-sa/ai-generated/project-owned; hard-blocks by-nc*, by-nd*, pd, missing/unknown — assets with allowlisted licenses still need `attribution`), asset file existence, adversarial narration scan (fabricated quotes, defamation, election/medical misinformation → ERROR), `retention_static_hold` (ERROR when >3.0 s @9:16 / >6.0 s @16:9 without motion/SFX — add a camera move, typewriter, pulse, or SFX). ERRORs fail the export when wired into `verify_output.py` (`--manifest`/`--script`); run manually to audit beforehand.
 - `scripts/thumbnail_gen.py` — `thumbnail_gen.py --storyboard storyboard.json --out publish/thumbnail.jpg`. Renders scene thumbnails, scores by contrast (≥4.5:1 proxy) and 168×94 legibility (non-white fraction ≥ 0.45), writes the best JPEG < 2 MB. Human-review the pick (subject/face fill, 2-4 word hook) — it's a heuristic.
 - `scripts/tool_probe.py` — `tool_probe.py --out capabilities.json` (host: GPU, Blender, Three.js/Chromium, local STT/TTS modules, API keys by *presence* only). The "use all available tools" decision input: hosts can auto-select render/voice tiers from what's actually there.
 
