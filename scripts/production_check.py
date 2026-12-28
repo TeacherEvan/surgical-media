@@ -29,6 +29,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+_REVIEW_SHEET_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"})
+
 
 def _atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +95,8 @@ def _any_ok_json(root: Path, pattern: str) -> tuple[bool, str]:
 def _find_board(root: Path) -> Path | None:
     """Pick the most final board available in the project (synced > styled > other)."""
     for pattern in (
+        "storyboard.synced.json",
+        "board.synced.json",
         "*synced*.json",
         "storyboard.styled.json",
         "storyboard*.json",
@@ -222,7 +226,13 @@ def _review_sheet(root: Path) -> tuple[bool, str]:
     )
     hits: list[Path] = []
     for pattern in patterns:
-        hits.extend(p for p in root.glob(pattern) if p.is_file())
+        hits.extend(
+            p
+            for p in sorted(root.glob(pattern))
+            if p.is_file()
+            and p.suffix.lower() in _REVIEW_SHEET_EXTS
+            and _file_size(p) > 0
+        )
     if hits:
         return True, f"found {hits[0].name}"
     return False, "no contact/sample sheet found (run contact_sheet.py and look at it)"

@@ -387,6 +387,10 @@ def _format_license(lic: str, ver: str) -> str:
     low = lic.lower()
     if low in ("pdm", "public domain", "public-domain"):
         return f"Public Domain {ver}".strip()
+    if low in ("project-owned", "project owned"):
+        return "Project-Owned"
+    if low in ("ai-generated", "ai generated"):
+        return "AI-Generated"
     if low == "cc0" or low.startswith("cc0 "):
         base = "CC0"
     elif low.startswith("cc"):

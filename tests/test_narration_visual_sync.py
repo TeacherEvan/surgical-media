@@ -377,3 +377,19 @@ def test_cli_bad_board_returns_exit_2(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
     assert nvs.main(["--board", str(bad), "--out", str(tmp_path / "out.json")]) == 2
+
+
+def test_format_attribution_project_owned_and_ai_generated():
+    owned = nvs.format_attribution(
+        {
+            "creator": "Studio",
+            "license": "project-owned",
+            "source_url": "https://example.org",
+        }
+    )
+    assert owned == "Studio · Project-Owned · example.org"
+    assert "CC PROJECT-OWNED" not in owned
+    assert (
+        nvs.format_attribution({"creator": "Studio", "license": "ai-generated"})
+        == "Studio · AI-Generated"
+    )

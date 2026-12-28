@@ -173,3 +173,27 @@ def test_credits_qc_md_is_accepted_and_json_out_creates_parent_dirs(
     out = tmp_path / "nested" / "dir" / "report.json"
     assert pc.main(["--project", str(proj), "--json", str(out)]) == 0
     assert out.is_file()
+
+
+def test_review_sheet_ignores_scripts_and_empty_images(tmp_path: Path) -> None:
+    proj = _make_project(tmp_path)
+    (proj / "contact_sheet.jpg").unlink()
+    (proj / "make_contact_sheet.py").write_text("# helper\n", encoding="utf-8")
+    review = next(c for c in pc.check_project(proj)["checks"] if c["check"] == "review")
+    assert review["ok"] is False
+
+    (proj / "contact_sheet.png").write_bytes(b"")
+    review = next(c for c in pc.check_project(proj)["checks"] if c["check"] == "review")
+    assert review["ok"] is False
+
+
+def test_find_board_prefers_canonical_synced_over_backup(tmp_path: Path) -> None:
+    proj = _make_project(tmp_path)
+    (proj / "board.synced.json").unlink()
+    (proj / "storyboard.synced.json").write_text(json.dumps(_board(2)))
+    (proj / "storyboard.synced.pre.json").write_text(json.dumps(_board(1)))
+    assert pc._find_board(proj) == proj / "storyboard.synced.json"
+    beat = next(
+        c for c in pc.check_project(proj)["checks"] if c["check"] == "beat_sync"
+    )
+    assert beat["ok"] is True
