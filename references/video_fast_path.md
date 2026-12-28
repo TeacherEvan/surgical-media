@@ -93,7 +93,7 @@ plate its own fade/dissolve in the compositor; do not flatten several images int
 
 ## SRT Generation from Storyboard Word Timings
 
-The `storyboard.json` from `tts_align.py` contains per-scene `words[]` arrays with exact `start`/`end` timestamps (seconds from video start). This is the authoritative timing source.
+The `storyboard.json` from `tts_align.py` contains per-scene `words[]` arrays with exact `start`/`end` timestamps (scene-relative seconds). This is the authoritative timing source.
 
 ### Python Extraction
 

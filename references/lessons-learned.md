@@ -1,9 +1,5 @@
 # Lessons learned (operator preferences + field fixes)
 
-## 11. Publishing copy
-
-- `publish_kit.py` emits a draft description that is just the narration concatenated. For delivery, write a separate platform copy file: title bank with real numbers (accurate curiosity, never invented claims), timestamped description with source URLs, comma-separated tags, AI-voice/photo disclosures, and per-platform variants (YouTube Shorts, TikTok, Reels, Facebook, X). Validate character counts against each cap before shipping.
-
 ## 1. User preference — MAXIMISE REAL PHOTOGRAPHY
 
 **Always use as many authentic, licensed photographs as possible. Target one real
@@ -155,6 +151,10 @@ pills). Rule: **photograph first, boxless stroked text only.**
 - If a beat has no licensed topical photography, ship fewer plates. Never hit a
   numeric image target with unrelated filler; the user explicitly prefers
   relevance over count.
+
+## 11. Publishing copy
+
+- `publish_kit.py` emits a draft description that is just the narration concatenated. For delivery, write a separate platform copy file: title bank with real numbers (accurate curiosity, never invented claims), timestamped description with source URLs, comma-separated tags, AI-voice/photo disclosures, and per-platform variants (YouTube Shorts, TikTok, Reels, Facebook, X). Validate character counts against each cap before shipping.
 
 ## 12. Long-form 5-minute comedy news roundup (measured recipe)
 

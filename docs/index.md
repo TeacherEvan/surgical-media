@@ -27,14 +27,14 @@ Entrypoint for surgical-media docs. The contract is code + `tests/`; these docum
 
 ## Design history (input, not contract)
 
-- `../Concept/` — original pipeline design transcript
+- [`plans/`](plans/) — historical design proposals and visual plans
 
 ## Priority pipeline (v3.5.0 — image-first)
 
 - [`../SKILL.md`](../SKILL.md) — the single entry point: 8-step image-first orchestration from intake to QC
 - [`../references/specs-licensing-compliance.md`](../references/specs-licensing-compliance.md) — platform caps, dual 9:16 safe boxes, 2026 copyright/AI rules, model licenses
 - [`../references/style-and-architecture.md`](../references/style-and-architecture.md) — 7-style execution matrix, locked timeline, originality gate
-- [`../references/pipeline-scripts.md`](../references/pipeline-scripts.md) — CLI index for the three merged utilities
+- [`../references/pipeline-scripts.md`](../references/pipeline-scripts.md) — CLI index for the pipeline CLI utilities
 - [`../references/render-templates.md`](../references/render-templates.md) — pro templates mapped to shipped Blender/Three.js/FFmpeg code
 
 ## Field guides & contracts

@@ -24,7 +24,7 @@ python3 scripts/render_engine.py --demo --output demo_showcase.mp4    # ~70s on 
 
 `demo_showcase.mp4` is a 14.4 s / 1280x720 / 30 fps three-scene showcase (`geometry_rig` → `doc_essay` → `code_report`). The render ends with an ffprobe QC pass; a failed gate exits 3.
 
-Produce an actual video through the v3.3.0 image-first pipeline:
+Produce an actual video through the v3.5.0 image-first pipeline:
 
 ```bash
 # 1. Write script.json with subject + per-scene visual hints (see schemas/script.schema.json)
@@ -141,8 +141,8 @@ URL-safety issues via GitHub advisories or labeled issues.
 - **Three.js** (MIT) is optional and installed locally under `scripts/threejs/` (`npm install`), driven offline via headless Chromium over Node ≥ 22 native CDP — zero browser-automation npm dependencies; MIT license unchanged ([ADR 0004](docs/adr/0004-optional-threejs-webgl-backend.md)).
 - **Blender** (GNU GPL, Blender Foundation) is optional and invoked only as an external subprocess (`blender -b -P scripts/blender_runner.py`); nothing here imports `bpy` or links Blender, so the MIT footprint is unchanged ([ADR 0003](docs/adr/0003-optional-3d-scene-backends.md)).
 - **edge-tts** (LGPL-3.0) is an optional, user-installed extra (`requirements-tts.txt`) for the online voice path only — never bundled; the offline timing path is stdlib.
-- **Kokoro-82M** (MIT, hexgrad) is an optional local voice installed by `scripts/setup_kokoro.sh` into `~/.cache/surgical-media/kokoro`; model/voice weights are downloaded from Hugging Face at setup time and never committed. `kokoro-onnx` + `onnxruntime` run in their own venv, so the pipeline stays stdlib-only.
-- Bundled fonts: OFL-1.1 (Inter, JetBrains Mono), licenses verbatim in [`assets/fonts/`](assets/fonts/).
+- **Kokoro-82M** (Apache-2.0, hexgrad; `kokoro-onnx` MIT) is an optional local voice installed by `scripts/setup_kokoro.sh` into `~/.cache/surgical-media/kokoro`; model/voice weights are downloaded from Hugging Face at setup time and never committed. `kokoro-onnx` + `onnxruntime` run in their own venv, so the pipeline stays stdlib-only.
+- Bundled fonts: OFL-1.1 (Inter, JetBrains Mono, Cormorant Garamond), licenses verbatim in [`assets/fonts/`](assets/fonts/).
 
 ## Design Notes
 

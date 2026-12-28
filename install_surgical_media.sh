@@ -96,17 +96,17 @@ install_one_target() {
 
   echo "${VERSION}" > "${target_dir}/.installed_version"
 
-  # Verify v3.3.0 markers landed cleanly
+  # Verify v${VERSION} markers landed cleanly
   grep -q "def derive_queries" "${target_dir}/scripts/fetch_scene_assets.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 per-beat fetcher missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} per-beat fetcher missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "def wire_board" "${target_dir}/scripts/asset_wire.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 asset_wire.py (image-first wiring) missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} asset_wire.py (image-first wiring) missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "subject_imagery" "${target_dir}/scripts/pipeline_preflight.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 image-first preflight gate missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} image-first preflight gate missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "_draw_translucent" "${target_dir}/scripts/elements/svg.py" || {
@@ -114,23 +114,23 @@ install_one_target() {
     exit 3
   }
   grep -q "_safe_child_path" "${target_dir}/scripts/render_engine.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 render_engine.py missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} render_engine.py missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "ATTRIBUTION_REQUIRED_LICENSES" "${target_dir}/scripts/monetization_gate.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 monetization_gate.py missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} monetization_gate.py missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "validate-brief" "${target_dir}/scripts/job_cli.py" || {
-    echo "[install_surgical_media] ERROR: v3.3.0 job_cli.py missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} job_cli.py missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "def sync_board" "${target_dir}/scripts/narration_visual_sync.py" || {
-    echo "[install_surgical_media] ERROR: v3.5.0 narration_visual_sync.py missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} narration_visual_sync.py missing in ${target_dir}" >&2
     exit 3
   }
   grep -q "def check_project" "${target_dir}/scripts/production_check.py" || {
-    echo "[install_surgical_media] ERROR: v3.5.0 production_check.py missing in ${target_dir}" >&2
+    echo "[install_surgical_media] ERROR: v${VERSION} production_check.py missing in ${target_dir}" >&2
     exit 3
   }
   echo "[install_surgical_media] Verified v${VERSION} in ${target_dir}."

@@ -7,12 +7,12 @@ fixes that cost the most loops.
 ## 1. Manifest for project-owned archive photos
 
 - `assets/manifest.json` lives in `assets/`; each `assets[].file` is **relative to the manifest's
-directory**: `curated/lea_portrait.jpg`, NOT `assets/curated/...`. `asset_wire.image_element`
+directory**: `curated/subject_portrait.jpg`, NOT `assets/curated/...`. `asset_wire.image_element`
 joins `manifest_dir / file` and prefixes `assets/` itself — a root-relative path yields
 `assets/assets/curated/x.jpg` and every plate silently 404s at render.
 - Own/portfolio scans: `"license": "project-owned"` (allowlisted by `monetization_gate`),
 `"creator"` = the subject, `"source_url"` = the portfolio URL, and a short human
-`"attribution"` (e.g. `Teacher Lea portfolio · own photo`). `monetization_gate` needs a
+`"attribution"` (e.g. `Subject portfolio · own photo`). `monetization_gate` needs a
 non-empty `attribution` only for `by`/`by-sa`, but the on-screen credit comes from this field.
 - One asset per scene → set `visual.query` to that asset's `query` string exactly (overlap 1.0).
 - Every manifest entry must be referenced by an `image` element or `style_lint --strict` fails
@@ -38,18 +38,32 @@ Write one small script (`sync_post.py`) and always regenerate from the pre-n_v_s
 1. **Dedupe consecutive image elements with the same `src`.** n_v_s emits one image per beat from
    the scene's pool; when the pool holds one asset the plate re-fades and re-zooms at each beat
    (`kb_zoom` progress resets) — visible pumping. Keep the first of each run.
-2. **Overwrite every image `attribution`** with the short credit: `format_attribution` prints
-   `creator · CC PROJECT-OWNED · host` for project-owned plates (ugly and long).
+2. **Overwrite every image `attribution`** with a shorter custom credit if desired: `format_attribution` prints
+   `creator · Project-Owned · host` for `project-owned` plates.
 3. **Caption colours on light-ground presets.** `platform_presets.caption_defaults` copies the
    style palette into `kinetic_captions`; `punchy_pop` (the `comedic` preset) is cream ground +
 dark ink + dark stroke → near-black captions on photos. Set explicit props on every scene
    (colours from the preset palette so `off_palette` stays quiet):
 
    ```python
-   e.update({"size": 62, "y_anchor": 0.84, "ink_color": "#FFF4D6", "dim_color": "#D8CCB2",
-             "accent": "#FFD23F", "bg_color": "none", "bg_alpha": 0.0,
-             "stroke_color": "#1B1B1F", "stroke_width": 5.0, "active_stroke_width": 6.5,
-             "max_lines": 2, "max_width_frac": 0.8, "pop_scale": 0.12, "bold": True})
+   e.update(
+       {
+           "size": 62,
+           "y_anchor": 0.84,
+           "ink_color": "#FFF4D6",
+           "dim_color": "#D8CCB2",
+           "accent": "#FFD23F",
+           "bg_color": "none",
+           "bg_alpha": 0.0,
+           "stroke_color": "#1B1B1F",
+           "stroke_width": 5.0,
+           "active_stroke_width": 6.5,
+           "max_lines": 2,
+           "max_width_frac": 0.8,
+           "pop_scale": 0.12,
+           "bold": True,
+       }
+   )
    ```
 
 4. **Document / certificate scans: `fit: "backdrop_blur"` (+ `dim` 0.55).** `cover` crops a
@@ -67,7 +81,7 @@ dark ink + dark stroke → near-black captions on photos. Set explicit props on 
 
 | finding | cause | fix |
 |---|---|---|
-| `centered_hero` (style_lint --strict) | images carry an explicit `box: [0,0,W,H]`: the largest element's centre score is 0 for 3+ consecutive scenes | delete the `box` key — the renderer defaults a boxless image to the full frame and the check returns None (`tts_align`-written boards have no box; `asset_wire`/`navigation_sync` add it) |
+| `centered_hero` (style_lint --strict) | images carry an explicit `box: [0,0,W,H]`: the largest element's centre score is 0 for 3+ consecutive scenes | delete the `box` key — the renderer defaults a boxless image to the full frame and the check returns None (`tts_align`-written boards have no box; `asset_wire`/`narration_visual_sync` add it) |
 | `single_easing` | every `camera.easing` is `ease_out_expo` (tts_align default) | cycle 3+ easings and vary zoom/pan (post-pass item 5) |
 | `unused_assets` | manifest entry never referenced as an `image` src | wire it into a beat (`visual.image` pin) or drop it from the manifest |
 | `off_topic_plate` (relevance_gate) | multi-plate scene whose `visual.query` only covers the first asset | extend `visual.query` with tokens from each plate's query/title — every plate needs ≥0.25 symmetric overlap with the scene query |
@@ -75,14 +89,13 @@ dark ink + dark stroke → near-black captions on photos. Set explicit props on 
 
 ## 5. `production_check` details
 
-- `_find_board` takes `sorted(glob('*synced*.json'))[-1]`: a `storyboard.synced.pre.json`
-  backup sorts after the real board and is checked instead. Rename backups to `*.bak`.
+- `_find_board` prefers canonical `storyboard.synced.json` / `board.synced.json` over
+  `*synced*.json` backups; keeping backups named `*.bak` is still good practice.
 - `beat_sync` (min_long_sec 5.0, min_words 10): every scene ≥5 s with ≥10 words must carry
   **≥2 distinct image `start_sec`**. After dedupe, add a second timed plate or the check fails
   on the real board (and can misleadingly pass on a backup).
-- `_review_sheet` globs `*contact*sheet*` in the project root, so a helper script named
-  `make_contact_sheet.py` satisfies the review check with no sheet on disk. Name helper scripts
-  otherwise (e.g. `sheetbuild.py`) and still build a real sheet to look at.
+- `_review_sheet` requires a non-empty image file (`.png`/`.jpg`/`.jpeg`/`.webp`/`.bmp`/`.gif`)
+  matching `*contact*sheet*` in the project root, so helper `.py` scripts are ignored.
 - `qc_gate --credits CREDITS_QC.md` reads the sibling `credits.json` and requires every
   `assets[].file` basename to appear in the markdown; generate both from the board's used
   `image.src` values.

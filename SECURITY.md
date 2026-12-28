@@ -28,5 +28,5 @@ post working exploits publicly before we have had a chance to respond.
 
 ## Supported versions
 
-Only the latest release (`v1.2.x`) receives fixes. Older tags are kept for
+Only the latest release (`v3.5.x`) receives fixes. Older tags are kept for
 history, not patches.

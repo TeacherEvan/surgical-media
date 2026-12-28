@@ -37,7 +37,7 @@ Examples: [`examples/tri_archetype_storyboard.json`](../examples/tri_archetype_s
 
 | Item | Evidence |
 | :--- | :--- |
-| 7-step orchestration (intake → live refresh → research/attribution → collaboration → audio-first → intro/outro → QC) | `SKILL.md` (≤120 lines), `references/specs-licensing-compliance.md`, `references/style-and-architecture.md` |
+| 8-step orchestration (intake → live refresh → research/attribution → image-directed script → audio-first + sync → intro/outro → QC → production protocol) | `SKILL.md` (≤300 lines), `references/specs-licensing-compliance.md`, `references/style-and-architecture.md` |
 | Executable live spec refresh + drift detection | `scripts/spec_refresh.py`, `tests/test_spec_refresh.py` |
 | Executable intake + 7-style mapping + intro/outro + originality gate | `scripts/pipeline_preflight.py`, `tests/test_pipeline_preflight.py` |
 | Generation-side style matrix application (idempotent) | `scripts/style_apply.py`, `tests/test_style_apply.py` |
@@ -117,13 +117,13 @@ zero `image` elements.
 | :--- | :--- | :--- | :--- |
 | P-01 | GitLab mirror **configured, never executed** | Import repo (Repository by URL), run one pipeline, record result here + ADR 0002 | Evan |
 | P-02 | v1.3.0 tagged locally, not pushed | Push `main` (fast-forward only) + `git push origin v1.3.0` when ready — main is protected: linear history only | Evan |
-| P-03 | 3 schema categories unimplemented: `rigid_body_physics_3d`, `mathematical_manifold_3d`, `external_asset_3d` (`network_topology_3d` implemented in v1.4.0 across Software 3D, Three.js, and Blender) | By design raise loud `NotImplementedError`; implement only with a tested use case (claims = code) | future |
+| P-03 | 2 schema categories unimplemented: `rigid_body_physics_3d`, `mathematical_manifold_3d` (`network_topology_3d` and `external_asset_3d` are implemented) | By design raise loud `NotImplementedError`; implement only with a tested use case (claims = code) | future |
 | P-04 | `manim_math` backend accepted-with-warning, renders as `canvas_2d` | Manim deliberately excluded (ADR 0001/ADR 0003); no action unless policy changes | — |
 | P-05 | ~~mypy advisory only~~ — **resolved 2026-11-19**: strict-enforced as gate 4/9, `scripts/` annotated (249 → 0), verified 9/9 green | Keep it green; the gate now fails on any regression | — |
 | P-06 | markdownlint fails on pre-existing house docs (MD022/MD031/MD034/MD060) | Fix `references/` + `docs/adr/` formatting before ever adding it as a gate | future |
 | P-07 | Blender-path verification is host-dependent | Blender 5.3 present on this host; capability probes in `blender_runner.py` must keep passing on 4.2–4.5/5.x hosts. Measured 2026-11-19 (CPU-only N150): EEVEE bake ≈ 6–10 s/frame — a 45-frame scene takes ~5–8 min, the 3 s hybrid board ~16 min with Blender vs ~2 min software-only. The per-scene bake timeout is 600 s (`render_engine._prerender_blender_plates`); slower scenes fall back to software by design — keep hero scenes short. | agents |
 
-## 3b. Task status — v2.2.0 wave (completed 2026-11-20)
+## 3c. Task status — v2.2.0 wave (completed 2026-11-20)
 
 Comedy time: `ui_mockups` painters (`phone_frame`, `swipe_card`, `social_post`, `chat_bubble`, `app_toast` — Horse Tenny genre), `maps` (`paint_map` world clusters + `paint_map_callout` + `paint_map_arrow`) — registered in `RENDERERS` + `KNOWN_ELEMENTS`.
 
@@ -135,7 +135,7 @@ Monetization guards (advisory → blocking where required):
 
 Suite 302 → 476 tests. Design plans: `docs/plans/implementation_plan2.md` (v2.0.1), monetization gates §"Pillar 3" of the style pass.
 
-## 3c. Task status — 3.0 wave (Wave 0 + Wave 1, 2026-11-21)
+## 3d. Task status — 3.0 wave (Wave 0 + Wave 1, 2026-11-21)
 
 Source proposal: [`plans/Surgical_Media_3.0_Master_Implementation_Plan.md`](plans/Surgical_Media_3.0_Master_Implementation_Plan.md) · decisions: [ADR 0005](adr/0005-production-job-layer.md) · audit: [`audits/initial-baseline.md`](audits/initial-baseline.md) · usage: [`references/job-workflow.md`](../references/job-workflow.md).
 
@@ -148,7 +148,7 @@ Source proposal: [`plans/Surgical_Media_3.0_Master_Implementation_Plan.md`](plan
 | SM30-011/015 | Production Director + topic→storyboard→render flow | Done (agent step is file hand-off) | `scripts/job_director.py` |
 | SM30-020…055 | Research/claims, Audio/Visual Directors, providers, visual QA, originality, editorial, publishing adapters, analytics | **Deferred** (Waves 2–5) | master plan §9 |
 
-## 3d. Task status — Wave 2 (2026-11-21)
+## 3e. Task status — Wave 2 (2026-11-21)
 
 | ID | Item | Status | Evidence |
 | :-- | :-- | :-- | :-- |
@@ -166,7 +166,7 @@ The full list lives in [`AGENTS.md`](../AGENTS.md) → "Hard-won invariants" and
 ## 5. Verification contract
 
 ```bash
-bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 935 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → conform.py
+bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 951 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → conform.py
 ```
 
 Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first-verification.md). Test counts quoted in docs must match the current suite run (constant-sweep rule in the documentation-maintenance workflow).
@@ -174,4 +174,4 @@ Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first
 ## 6. Design history (input, not contract)
 
 - `docs/plans/Conversation with Gemini.txt` — deleted 2026-11-20 (raw chat transcripts are not shipped in the skill package; roadmap lives in this doc).
-- `Concept/` — original pipeline design transcript.
+- `Concept/` — deleted in v2.0.1 (original pipeline design transcript; no longer shipped in the repo).

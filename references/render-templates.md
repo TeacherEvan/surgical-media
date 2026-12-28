@@ -49,7 +49,7 @@ before inventing a new pass. All three backends consume the same `storyboard.jso
 | Faster-Whisper / WhisperX | Word-level caption alignment when edge-tts boundaries are unavailable | local models; keep `content_hash` in `credits.json` |
 | Kokoro / Qwen3-TTS / Orpheus | Commercial-safe local narration | run `tts_normalizer.py` first; see license matrix |
 
-Installing an optional engine is a Step-4 collaboration decision: propose it with a one-line
+Installing an optional engine is an optional-tooling decision: propose it with a one-line
 payoff, confirm licensing and `tool_probe.py` output, then use it. Never make it a hard
 dependency of the deterministic path.
 

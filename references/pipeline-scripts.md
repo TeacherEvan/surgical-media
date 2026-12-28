@@ -1,8 +1,7 @@
 # Pipeline scripts — CLI index
 
 Full, runnable code lives in `scripts/` (this repository is a local skill, not Gemini Chat,
-so raw `.py` files are fine). This page is the quick reference for the three "studio pro"
-utilities merged into the priority pipeline. All are stdlib-only; OpenCV/NumPy are optional
+so raw `.py` files are fine). This page is the quick reference for the pipeline CLI utilities. All are stdlib-only; OpenCV/NumPy are optional
 accelerators, never required.
 
 ## -1. `scripts/spec_refresh.py` — executable spec refresh (Step 2)

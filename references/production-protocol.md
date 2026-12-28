@@ -83,7 +83,7 @@ must exit 0 before a video is called done.
 ```
 python3 scripts/pipeline_preflight.py --board B --intake intake.json --manifest assets/manifest.json --brief investigation_brief.json
 python3 scripts/relevance_gate.py --board B --manifest assets/manifest.json --report relevance.json
-python3 scripts/style_lint.py B --manifest assets/qc_manifest.json
+python3 scripts/style_lint.py B --manifest assets/manifest.json
 python3 scripts/render_engine.py --storyboard B --estimate
 python3 scripts/render_engine.py --storyboard B --output final.mp4 --quality final
 python3 scripts/qc_gate.py --video final.mp4 --format 9:16 --preset strict --frames-dir qc_frames --credits CREDITS_QC.md --json qc_report.json

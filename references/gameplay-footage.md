@@ -148,7 +148,7 @@ clip).
 
 ```json
 {
-  "file": "assets/stills/mg_run.jpg",
+  "file": "stills/mg_run.jpg",
   "query": "Kiepie Quad machine gun drum explosion gameplay",
   "title": "Kiepie Quad gameplay still — MG run",
   "source_url": "https://github.com/<owner>/<repo>",
@@ -290,7 +290,7 @@ project's own guitar score:
    upload limit. Make a second copy from the master: `-c:v libx264 -preset slow -crf 27` for video
    with the audio stream copied (≈20 MB), upload that, keep the master local. Grain-heavy poster
    frames cost more: a 45 s 1080p master at CRF 18 landed 133 MB, CRF 27 → 27 MB, CRF 25 → 40 MB —
-   pick the highest CRF (lowest quality number) that still lands under ~45 MB; CRF 25 fits the bot
+   pick the lowest CRF (highest quality) that still lands under ~45 MB; CRF 25 fits the bot
    cap with visible detail. Send the poster JPG and a short SFX preview MP3 as extra bare `MEDIA:`
    lines.
 

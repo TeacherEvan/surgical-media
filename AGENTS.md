@@ -7,7 +7,7 @@ Agent instructions for working inside the `surgical-media` skill repository. `RE
 - **Do not self-censor creative direction.** The invariants below exist to prevent broken playback, OOM crashes, or schema drift — **not** to restrict visual style, storytelling, or artistic ambition.
 - **Mix the full visual arsenal freely:** combine procedural 2D motion graphics (`elements/*`), custom inline or file-backed **SVG vector art & animated line drawings** (`svg` element with `reveal: "draw"`, `pop`, `fade`, neon `glow`, rotation/scale), **Three.js WebGL PBR 3D** (`threejs_hybrid` / `threejs_3d`), **Blender 3D / Workbench plates** (`blender_hybrid` / `blender_3d` / `blender_plate.py`), and photography (`image`).
 - **Archetypes are starting palettes, not cages.** `geometry_rig`, `doc_essay`, `code_report`, and `mixed` are creative launchpads — invent custom palettes, layer SVG illustrations over 3D plates, choreograph custom kinetic beats, or author bespoke procedural scenes whenever the subject calls for it.
-- **Build what the story needs.** If a subject deserves a custom SVG illustration, a new element painter in `scripts/elements/`, or a new 3D scene generator across `software_3d_projection.py` / `scripts/threejs/scenes.mjs` / `blender_runner.py`, build it and wire its tests rather than settling for a generic placeholder. Design history (`docs/plans/`, `Concept/`) is inspiration and pattern reference, not a fixed asset library.
+- **Build what the story needs.** If a subject deserves a custom SVG illustration, a new element painter in `scripts/elements/`, or a new 3D scene generator across `software_3d_projection.py` / `scripts/threejs/scenes.mjs` / `blender_runner.py`, build it and wire its tests rather than settling for a generic placeholder. Design history (`docs/plans/`) is inspiration and pattern reference, not a fixed asset library.
 
 ## Repo shape
 
@@ -27,7 +27,7 @@ python3 scripts/storyboard.py examples/hybrid_3d_storyboard.json      # 3D/HUD s
 python3 scripts/storyboard.py examples/threejs_3d_storyboard.json     # Three.js WebGL 3D showcase must validate too
 ruff check --no-cache scripts/ tests/
 ruff format --check --no-cache scripts/ tests/
-python3 -m pytest tests/ -q                                            # 935 tests, all green
+python3 -m pytest tests/ -q                                            # 951 tests, all green
 check-jsonschema --check-metaschema schemas/*.schema.json
 python3 scripts/render_engine.py --demo --thumbnails /tmp/sm_thumbs     # seconds — visual smoke, no ffmpeg needed
 python3 scripts/render_engine.py --storyboard examples/hybrid_3d_storyboard.json --thumbnails /tmp/sm_hybrid_thumbs   # software 3D + HUD smoke
@@ -36,8 +36,8 @@ python3 scripts/render_engine.py --demo --output /tmp/sm_gate.mp4       # only w
 ```
 
 - Single test: `python3 -m pytest "tests/test_visual_smoke.py::test_box_downsample_keeps_thin_lines" -q`
-- Verification is **local-first**: `scripts/ci_gates.sh` is the single gate (storyboard → ruff → format → mypy --strict → 935 tests → schema metaschema → all example-vs-schema → thumbnails for 2D + **photo** + hybrid 3D + Three.js 3D → draft render → ffprobe QC → style_lint on examples (report) → production-job examples → measured loudness/dead-air/safe-zone audit; 13 gates incl. `scripts/conform.py`). The gate venv is `requirements-dev.txt` (mirrors `[project.optional-dependencies].dev` in `pyproject.toml`).
-- **mypy strict is enforced** as gate 4/12: `pyproject.toml` sets `strict = true` and `mypy scripts/` must report zero issues.
+- Verification is **local-first**: `scripts/ci_gates.sh` is the single gate (storyboard → ruff → format → mypy --strict → 951 tests → schema metaschema → all example-vs-schema → thumbnails for 2D + **photo** + hybrid 3D + Three.js 3D → draft render → ffprobe QC → style_lint on examples (report) → production-job examples → measured loudness/dead-air/safe-zone audit; 13 gates incl. `scripts/conform.py`). The gate venv is `requirements-dev.txt` (mirrors `[project.optional-dependencies].dev` in `pyproject.toml`).
+- **mypy strict is enforced** as gate 4/13: `pyproject.toml` sets `strict = true` and `mypy scripts/` must report zero issues.
 - **markdownlint** fails on pre-existing house docs (`references/`, `docs/adr/`) — it is not a gate.
 - Before spending a full render: `--estimate` (frame count / audio cost) and `--thumbnails DIR` (one PNG per scene). `final` = crf 18, demo/draft = crf 26.
 - `*.mp4`, `*_work/`, `audio/`, `node_modules/`, `.venv/`, `__pycache__/`, `.pytest_cache/` are gitignored artifacts. Never commit rendered outputs.

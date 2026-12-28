@@ -30,7 +30,7 @@ Implementation notes:
   politics/news → `newsroom_clean`.
 - `platform.preset` is `shorts_tiktok_reels | youtube_long | square`; a 4:5 Facebook Feed
   master uses `square` budgets with `format.width/height = 1440x1800`.
-- Never use `linear` motion (Hard Invariant 3). Pick the ease named in the table, or any
+- Never use `linear` motion (Hard Invariant 5). Pick the ease named in the table, or any
   easing from `scripts/easings.py` except `linear`.
 - `scripts/style_lint.py` scores boards 0–100; target ≥90 before render.
 
