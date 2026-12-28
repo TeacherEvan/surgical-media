@@ -59,3 +59,16 @@ def test_popen_sites_manage_their_own_timeout() -> None:
             assert has_wait_timeout, (
                 f"{path.name}: Popen without .wait(timeout=...) or .communicate(timeout=...)"
             )
+
+
+def test_subprocess_run_sets_stdin_or_input() -> None:
+    problems: list[str] = []
+    for path in _sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for call in _subprocess_calls(tree):
+            assert isinstance(call.func, ast.Attribute)
+            if call.func.attr == "run":
+                kws = {k.arg for k in call.keywords}
+                if "stdin" not in kws and "input" not in kws:
+                    problems.append(f"{path.name}:{call.lineno} subprocess.run")
+    assert not problems, "missing stdin=DEVNULL or input=:\n" + "\n".join(problems)

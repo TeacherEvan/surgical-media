@@ -707,6 +707,7 @@ def _prerender_blender_plates(
                     str(n_frames),
                 ],
                 check=False,
+                stdin=subprocess.DEVNULL,
                 timeout=600,
                 capture_output=True,
             )

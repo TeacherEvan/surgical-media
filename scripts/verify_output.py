@@ -74,6 +74,7 @@ def _ffprobe_json(path: Path) -> dict[str, Any]:
             str(path),
         ],
         check=True,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=60,
         text=True,
@@ -307,11 +308,17 @@ def main() -> int:
 
     monetization: dict[str, Any] | None = None
     if args.manifest or args.script:
-        board = (
-            json.loads(args.storyboard.read_text(encoding="utf-8"))
-            if args.storyboard
-            else {}
-        )
+        try:
+            if args.storyboard:
+                loaded = json.loads(args.storyboard.read_text(encoding="utf-8"))
+                if not isinstance(loaded, dict):
+                    raise TypeError(f"{args.storyboard}: expected a JSON object")
+                board = loaded
+            else:
+                board = {}
+        except (OSError, json.JSONDecodeError, TypeError) as exc:
+            print(f"verify_output: cannot read storyboard: {exc}", file=sys.stderr)
+            return 2
         monetization = check_board_monetization(
             board,
             board_path=args.storyboard,

@@ -154,3 +154,11 @@ def test_malformed_visual_field_does_not_crash_and_subdir_disambiguates() -> Non
     rep_bad = rg.audit(board_bad, manifest)
     assert rep_bad["ok"] is False
     assert rep_bad["issues"][0]["reason"] == "off_topic_plate"
+
+
+def test_cli_rejects_non_object_json(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("[]", encoding="utf-8")
+    m = tmp_path / "manifest.json"
+    m.write_text("{}", encoding="utf-8")
+    assert rg.main(["--board", str(bad), "--manifest", str(m)]) == 2

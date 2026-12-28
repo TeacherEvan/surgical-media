@@ -272,7 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         board = json.loads(args.board.read_text(encoding="utf-8"))
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        if not isinstance(board, dict) or not isinstance(manifest, dict):
+            raise TypeError("expected JSON objects for board and manifest")
+    except (OSError, json.JSONDecodeError, TypeError) as exc:
         print(f"relevance_gate: cannot read input: {exc}", file=sys.stderr)
         return 2
 

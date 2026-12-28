@@ -231,3 +231,17 @@ def test_static_hold_rejects_empty_and_none_transition():
         assert any(
             i["rule"] == "retention_static_hold" for i in retention_static_hold(board)
         )
+
+
+def test_project_owned_license_allowed_without_attribution(tmp_path):
+    assert "project-owned" in LICENSE_ALLOWLIST
+    manifest = _manifest(tmp_path, [{"file": "own.jpg", "license": "project-owned"}])
+    assert check_assets_license_allowlist(manifest) == []
+
+
+def test_cli_rejects_non_object_board_json(tmp_path):
+    from monetization_gate import main
+
+    bad = tmp_path / "bad.json"
+    bad.write_text("[]", encoding="utf-8")
+    assert main(["--board", str(bad)]) == 2

@@ -813,7 +813,13 @@ def _rasterize_external(
                     "--browser",
                     browser_bin,
                 ]
-            res = subprocess.run(argv, check=False, timeout=20, capture_output=True)
+            res = subprocess.run(
+                argv,
+                check=False,
+                stdin=subprocess.DEVNULL,
+                timeout=20,
+                capture_output=True,
+            )
             if res.returncode != 0 or not out_png.is_file():
                 return None
             with Image.open(out_png) as im:

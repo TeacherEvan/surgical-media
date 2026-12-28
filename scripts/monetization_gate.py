@@ -5,7 +5,7 @@ Pure-python checks (no render):
 
 - ``assets_license_allowlist`` — every entry of ``assets/manifest.json``
   carries a commercial license in ``LICENSE_ALLOWLIST`` (or AI-generated) and
-  a non-empty ``attribution``. Hard-blocks ``by-nc*``/``by-nd*``/``pd``/
+  a non-empty ``attribution`` for ``by``/``by-sa`` licenses. Hard-blocks ``by-nc*``/``by-nd*``/``pd``/
   ``all-rights-reserved``/``unknown``/missing — monetized output may not use
   non-commercial or right-restricting stock for reuse of paid visuals.
 - ``asset_files_exist`` — ``image`` elements have an existing ``src`` file on
@@ -301,7 +301,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         board = json.loads(args.board.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        if not isinstance(board, dict):
+            raise TypeError(f"{args.board}: expected a JSON object")
+    except (OSError, json.JSONDecodeError, TypeError) as exc:
         print(f"monetization_gate: cannot read board: {exc}", file=sys.stderr)
         return 2
 

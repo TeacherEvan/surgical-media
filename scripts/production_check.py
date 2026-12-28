@@ -198,6 +198,7 @@ def _video_formats(root: Path) -> tuple[int, list[str]]:
                     "csv=p=0:s=x",
                     str(path),
                 ],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=30,
