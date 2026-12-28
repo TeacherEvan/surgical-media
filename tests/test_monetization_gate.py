@@ -170,6 +170,20 @@ def test_check_board_monetization_ok_for_clean_board():
     assert report["issues"] == []
 
 
+def test_check_board_monetization_rejects_non_object_script(tmp_path):
+    board = _board(
+        [_scene(duration=4.0, elements=[{"type": "typewriter_text", "text": "hi"}])]
+    )
+    script = tmp_path / "script.json"
+    script.write_text("[]", encoding="utf-8")
+    report = check_board_monetization(board, script_path=script)
+    assert report["ok"] is False
+    assert any(
+        i["rule"] == "script_unreadable" and i["severity"] == "ERROR"
+        for i in report["issues"]
+    )
+
+
 def test_check_board_monetization_fails_on_static_hold():
     board = _board([_scene(duration=4.0)], fmt=(1080, 1920))
     report = check_board_monetization(board)

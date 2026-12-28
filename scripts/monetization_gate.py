@@ -276,7 +276,9 @@ def check_board_monetization(
     if script_path is not None:
         try:
             script = json.loads(Path(script_path).read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            if not isinstance(script, dict):
+                raise TypeError(f"{script_path}: expected a JSON object")
+        except (OSError, json.JSONDecodeError, TypeError) as exc:
             issues.append(_issue("script_unreadable", str(exc), "ERROR"))
         else:
             issues += adversarial_safe_phrasing(script)
