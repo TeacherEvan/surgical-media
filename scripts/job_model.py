@@ -4,11 +4,12 @@ Part of the 3.0 job layer (``docs/adr/0005-production-job-layer.md``). The rende
 stays callable without this layer; this module is stdlib-only and has no I/O.
 
 The runtime validator mirrors ``schemas/production_job.schema.json`` (parity pinned
-by ``tests/test_job_model.py``).
+by ``tests/test_job_layer.py``).
 """
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 from typing import Any, TypeGuard
 
@@ -86,7 +87,11 @@ def can_transition(src: JobState, dst: JobState) -> bool:
 
 
 def _is_num(v: Any) -> TypeGuard[float]:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return (
+        isinstance(v, (int, float))
+        and not isinstance(v, bool)
+        and math.isfinite(float(v))
+    )
 
 
 def validate_request(data: Any) -> list[str]:

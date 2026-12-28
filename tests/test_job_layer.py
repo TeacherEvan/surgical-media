@@ -287,3 +287,12 @@ def test_cli_error_exit_codes(tmp_path: Path) -> None:
     assert cli_main([*root, "create", str(bad)]) == 2
     assert cli_main([*root, "status", "job-000000000000"]) == 2
     assert cli_main(["validate", str(tmp_path / "nope.json")]) == 2
+
+
+def test_validate_request_rejects_nonfinite_numbers() -> None:
+    req = _request()
+    req["budget"] = {"currency": "USD", "maximum_cost": float("inf")}
+    req["target_duration_seconds"] = float("nan")
+    errors = validate_request(req)
+    assert any("target_duration_seconds" in e for e in errors)
+    assert any("maximum_cost" in e for e in errors)

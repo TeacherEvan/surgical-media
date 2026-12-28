@@ -89,6 +89,18 @@ MUTATIONS = {
     "bad visual_intent": lambda d: d["meta"].update(visual_intent="slop"),
     "bad fade_in_sec": lambda d: d["scenes"][0].update(fade_in_sec=-0.5),
     "bad fade_out_sec": lambda d: d["scenes"][0].update(fade_out_sec=5.0),
+    "bad sfx intensity too high": lambda d: d["scenes"][0]["sfx_events"].append(
+        {"t_sec": 0.5, "sfx": "pop", "intensity": 1.5}
+    ),
+    "bad sfx intensity too low": lambda d: d["scenes"][0]["sfx_events"].append(
+        {"t_sec": 0.5, "sfx": "pop", "intensity": 0.0}
+    ),
+    "bool word start": lambda d: d["scenes"][0].update(
+        words=[{"word": "hi", "start": True, "end": 1.5}]
+    ),
+    "negative word start": lambda d: d["scenes"][0].update(
+        words=[{"word": "hi", "start": -0.2, "end": 0.5}]
+    ),
 }
 
 

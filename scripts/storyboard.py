@@ -593,8 +593,9 @@ def _validate_words(words: Any, where: str, errors: list[str]) -> None:
             isinstance(w, dict)
             and isinstance(w.get("word"), str)
             and w["word"]
-            and isinstance(w.get("start"), (int, float))
-            and isinstance(w.get("end"), (int, float))
+            and _is_num(w.get("start"))
+            and _is_num(w.get("end"))
+            and float(w["start"]) >= 0
             and float(w["end"]) >= float(w["start"])
         )
         if not ok:
@@ -608,20 +609,24 @@ def _validate_sfx_events(
         if not isinstance(ev, dict):
             errors.append(f"{where}: sfx_events[{j}] must be an object")
             continue
-        if not isinstance(ev.get("t_sec"), (int, float)) or ev["t_sec"] < 0:
+        if not _is_num(ev.get("t_sec")) or float(ev["t_sec"]) < 0:
             errors.append(f"{where}: sfx_events[{j}].t_sec must be >= 0")
         if ev.get("sfx") not in VALID_SFX:
             errors.append(
                 f"{where}: sfx_events[{j}].sfx must be one of {sorted(VALID_SFX)}"
             )
         if (
-            isinstance(dur, (int, float))
-            and isinstance(ev.get("t_sec"), (int, float))
-            and ev["t_sec"] > float(dur) + 1e-6
+            _is_num(dur)
+            and _is_num(ev.get("t_sec"))
+            and float(ev["t_sec"]) > float(dur) + 1e-6
         ):
             errors.append(
                 f"{where}: sfx_events[{j}].t_sec ({ev['t_sec']}) exceeds scene duration"
             )
+        if "intensity" in ev and (
+            not _is_num(ev["intensity"]) or not (0.1 <= float(ev["intensity"]) <= 1.0)
+        ):
+            errors.append(f"{where}: sfx_events[{j}].intensity must be in [0.1, 1.0]")
         if "wav" in ev and (not isinstance(ev["wav"], str) or len(ev["wav"]) > 512):
             errors.append(
                 f"{where}: sfx_events[{j}].wav must be a string of <= 512 chars"
