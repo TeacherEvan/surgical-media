@@ -58,7 +58,7 @@ face-detection accelerator, never a dependency, and no second timeline file is i
 | :--- | :--- |
 | Local Kokoro-82M voice engine (`af_heart` default, phoneme-weighted spans) + beat-to-image relevance gate | `scripts/kokoro_voice.py`, `scripts/setup_kokoro.sh`, `scripts/relevance_gate.py`, `pipeline_preflight.py --manifest` |
 | Narration ↔ visual beat sync (`start_sec` per plate, mention anchors, short on-screen credits) + true cross-dissolve & beat-relative Ken Burns | `scripts/narration_visual_sync.py`, `scripts/elements/media.py`, `scripts/elements/_shared.py` |
-| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (950 tests green, 14/14 gates) |
+| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (967 tests green — 960 passed, 7 skipped — 14/14 gates) |
 
 ## 3b. v3.6.0 — entertainment & cinema-physics pass (completed 2026-12-29)
 
@@ -176,7 +176,7 @@ The full list lives in [`AGENTS.md`](../AGENTS.md) → "Hard-won invariants" and
 ## 5. Verification contract
 
 ```bash
-bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 951 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → conform.py
+bash scripts/ci_gates.sh   # 14 gates: boards → ruff → format → mypy --strict → 967 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → entertainment director smoke → conform.py
 ```
 
 Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first-verification.md). Test counts quoted in docs must match the current suite run (constant-sweep rule in the documentation-maintenance workflow).

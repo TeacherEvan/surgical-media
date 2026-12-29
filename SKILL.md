@@ -256,8 +256,7 @@ The gate builds a sawtooth tension curve per scene, flags flatline zones
 (≥1.5 s at ≤0.02 tension/s, mean ≤0.35), and checks focal-anchor jumps across
 cuts against 10% of the frame diagonal (>25% blocks). Physics: sub drops lead
 with 110/220 Hz for phone speakers; the Shepard riser sweeps six octaves;
-J-cuts lead audio, L-cuts let it run past picture; captions clamp and scale to
-the safe box. Details: `references/entertainment-director-playbook.md`.
+J-cuts lead audio, L-cuts let it run past picture; captions clamp and scale to the safe box. Details: `references/entertainment-director-playbook.md`.
 
 ## Hard invariants
 

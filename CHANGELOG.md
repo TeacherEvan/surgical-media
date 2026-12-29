@@ -32,7 +32,7 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
   `focal_label` (0..1) for eye-trace anchoring; backward compatible.
 - `scripts/ci_gates.sh`: gate 14/14 entertainment director smoke.
 - `SKILL.md` / `README.md` / `AGENTS.md` / `pyproject.toml` /
-  `install_surgical_media.sh`: v3.6.0, 14 gates, 950 tests (943 passed, 7
+  `install_surgical_media.sh`: v3.6.0, 14 gates, 967 tests (960 passed, 7
   skipped in the full local run).
 - `references/entertainment-director-playbook.md`: psychoacoustic/edit laws,
   scoring formula, CLI examples, troubleshooting.
