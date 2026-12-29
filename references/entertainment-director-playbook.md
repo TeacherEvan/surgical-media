@@ -103,6 +103,8 @@ no FFmpeg, no RNG state.
 
 `--sfx` renders `sub_drop`, `shepard_riser`, `whoosh`, `pop`, `tick`, `chime`
 and `vinyl_stop` into `sfx/`, plus `manifest.json` with duration/peak/RMS. The
+whoosh is stereo-panned (two independent swells for width); the other six are
+mono, so the manifest reports `channel: mixed` and a per-file `channel`. The
 storyboard maps `whoosh`, `pop` and `chime` events to those WAVs and sets
 `audio.allow_synth_sfx: true`. Without `--sfx`, synth slots remain muted by
 default, matching the repo's audio policy: supply real `wav` files or opt in
