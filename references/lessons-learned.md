@@ -249,3 +249,21 @@ pills). Rule: **photograph first, boxless stroked text only.**
 - Per-event ASS sizing needs `\fscx/\fscy`, not just a fitted `size` local: the
   ASS `Style` line carries one global font, so a long line only shrinks when the
   event scales it. The suite asserts scale ≤ 100 and positions inside the safe box.
+
+## 16. v3.6.1 compatibility layer: additive, not a rewrite
+
+The v3.3 attachments target an older script/storyboard API; the repo's v3.6
+modules use a storyboard-centric tension gate and a different director schema.
+Overwriting them would have broken the schema, gate, and baseline. The review
+proceeded additively: `entertainment_v33_gate.py` / `entertainment_v33_director.py`
+add the six-dimension `S_ent` and 7-scene blueprint APIs, while v3.6
+`evaluate_storyboard()` / `build()` remain canonical. `entertainment_fx.py`
+gained the missing motion/Kokoro/onset/optical/SFX helpers and the
+`chunk-kokoro`/`wrap-punchline` CLI.
+
+Three real defects surfaced during review: substring routing let `ai` match
+`airplanes` (misrouting the airplane prompt to `tech_roast`); the v3.3 utility
+CLI had `chunk-kokoro`/`wrap-punchline` branches with no subparsers; and the
+v3.3 gate's `subprocess.run` lacked `stdin=DEVNULL`, failing the repo hygiene
+test. All three are fixed with regression coverage. The new suite is 17 offline
+cases; full suite 978 passed / 7 skipped; 14/14 gates green.

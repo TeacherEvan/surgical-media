@@ -1,6 +1,6 @@
 # Surgical Media — Project Plan & Task Status
 
-**Version:** 3.6.0 · **Updated:** 2026-12-29 · **Owner:** Evan (TeacherEvan), agent-assisted
+**Version:** 3.6.1 · **Updated:** 2026-12-29 · **Owner:** Evan (TeacherEvan), agent-assisted
 **Contract:** code + `tests/` are the contract; this plan is the living map. Verification is local-first — `bash scripts/ci_gates.sh` green *is* the quality bar ([ADR 0002](adr/0002-local-first-verification.md)).
 
 Docs entrypoint: [`docs/index.md`](index.md) · Human manual: [`README.md`](../README.md) · Agent manifest: [`SKILL.md`](../SKILL.md) · Agent rules: [`AGENTS.md`](../AGENTS.md) · Release history: [`CHANGELOG.md`](../CHANGELOG.md)
@@ -58,7 +58,7 @@ face-detection accelerator, never a dependency, and no second timeline file is i
 | :--- | :--- |
 | Local Kokoro-82M voice engine (`af_heart` default, phoneme-weighted spans) + beat-to-image relevance gate | `scripts/kokoro_voice.py`, `scripts/setup_kokoro.sh`, `scripts/relevance_gate.py`, `pipeline_preflight.py --manifest` |
 | Narration ↔ visual beat sync (`start_sec` per plate, mention anchors, short on-screen credits) + true cross-dissolve & beat-relative Ken Burns | `scripts/narration_visual_sync.py`, `scripts/elements/media.py`, `scripts/elements/_shared.py` |
-| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (968 tests green — 961 passed, 7 skipped — 14/14 gates) |
+| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (985 tests green — 978 passed, 7 skipped — 14/14 gates) |
 
 ## 3b. v3.6.0 — entertainment & cinema-physics pass (completed 2026-12-29)
 
@@ -69,6 +69,17 @@ face-detection accelerator, never a dependency, and no second timeline file is i
 | Sawtooth tension curve, flatline zones, whiplash, score/exit codes, JSON report | `scripts/entertainment_gate.py` |
 | Prompt-to-blueprint director: retention anchor, five levers, tonal arc, schema-valid script/storyboard, EDL, kinetic ASS, treatment, self-gate, optional SFX pack | `scripts/entertainment_director.py` |
 | Optional focal anchors on storyboards; 15 new tests; director smoke added as gate 14/14; playbook + SKILL/README/AGENTS/CHANGELOG v3.6.0 | `schemas/storyboard.schema.json`, `tests/test_entertainment_suite.py`, `scripts/ci_gates.sh`, `references/entertainment-director-playbook.md` |
+
+## 3b-1. v3.6.1 — v3.3 compatibility layer (completed 2026-12-29)
+
+| Item | Evidence |
+| :--- | :--- |
+| Additive v3.3 six-dimension `S_ent` gate with P0 blocks, presets, and JSON/Markdown reports | `scripts/entertainment_v33_gate.py`; re-exported by `scripts/entertainment_gate.py` |
+| Additive v3.3 7-scene blueprint director with 5-lever hooks, retention anchor, EDL/ASS/treatment, and `compile_blueprint`/`write_production_bundle` | `scripts/entertainment_v33_director.py`; re-exported by `scripts/entertainment_director.py` |
+| Additive motion/Kokoro/onset/optical/SFX helpers and `chunk-kokoro`/`wrap-punchline` CLI | `scripts/entertainment_fx.py` |
+| 17-case offline compatibility suite (director archetypes, P0/flatline gates, motion physics, Kokoro chunking, CLI, filtergraphs, seven-file SFX pack, subprocess hygiene) | `tests/test_entertainment_v33_compat.py` |
+| Review of the six v3.3 attachments, API-boundary decisions, and the routing/CLI/subprocess fixes | `references/entertainment-v33-review.md` |
+| v3.6.1 version/bump and updated counts | `pyproject.toml`, `install_surgical_media.sh`, `CHANGELOG.md`, this plan |
 
 ## 3c. v3.2.0 wave — image-first (completed 2026-11-23)
 
@@ -176,7 +187,7 @@ The full list lives in [`AGENTS.md`](../AGENTS.md) → "Hard-won invariants" and
 ## 5. Verification contract
 
 ```bash
-bash scripts/ci_gates.sh   # 14 gates: boards → ruff → format → mypy --strict → 968 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → entertainment director smoke → conform.py
+bash scripts/ci_gates.sh   # 14 gates: boards → ruff → format → mypy --strict → 985 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → entertainment director smoke → conform.py
 ```
 
 Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first-verification.md). Test counts quoted in docs must match the current suite run (constant-sweep rule in the documentation-maintenance workflow).

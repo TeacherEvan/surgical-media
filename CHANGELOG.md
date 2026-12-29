@@ -9,6 +9,34 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
 (`bash scripts/ci_gates.sh`) are the enforced standard; the GitLab mirror
 (`.gitlab-ci.yml`) is configured, not verified.
 
+## [v3.6.1] — 2026-12-29
+
+### v3.3 compatibility layer (additive)
+
+- New `scripts/entertainment_v33_gate.py`: six-dimension `S_ent` gate, P0
+  hard-blocks, presets, JSON/Markdown reports; re-exported by
+  `scripts/entertainment_gate.py` without changing `evaluate_storyboard()`.
+- New `scripts/entertainment_v33_director.py`: 7-scene blueprint with
+  5-lever hooks, retention anchor, EDL/kinetic ASS/treatment, and
+  `compile_blueprint`/`write_production_bundle`; re-exported by
+  `scripts/entertainment_director.py`; the v3.6 `build()` stays canonical.
+- `scripts/entertainment_fx.py`: additive v3.3 motion physics, Kokoro
+  chunk/wrap, onset/beat snapping, optical FFmpeg filtergraphs, 16-bit stereo
+  writer, sub-drop/Shepard/seven-file SFX pack, J/L EDL, and kinetic ASS; plus
+  `chunk-kokoro`/`wrap-punchline` CLI subcommands.
+- `tests/test_entertainment_v33_compat.py` (17 offline cases) covers director
+  archetypes, P0/flatline gates, motion physics, Kokoro chunking, CLI
+  chunk/wrap, filtergraphs, the seven-file SFX pack, and subprocess hygiene.
+  Full suite: **978 passed, 7 skipped** (985 total).
+- Fixes: word-boundary archetype routing (avoids `ai` matching `airplanes`),
+  `stdin=DEVNULL` on the v3.3 gate subprocess, and the v3.3 utility CLI's
+  missing `chunk-kokoro`/`wrap-punchline` subparsers.
+- Review of the six v3.3 attachments and API-boundary decisions:
+  `references/entertainment-v33-review.md`.
+- Version/bump: `pyproject.toml`, `install_surgical_media.sh`, `SKILL.md`,
+  `README.md`, `docs/index.md`, `docs/project-plan.md`; `CHANGELOG.md`; 14/14
+  `ci_gates.sh` green.
+
 ## [v3.6.0] — 2026-12-29
 
 ### Entertainment & cinema-physics pass (opt-in)
@@ -32,8 +60,7 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
   `focal_label` (0..1) for eye-trace anchoring; backward compatible.
 - `scripts/ci_gates.sh`: gate 14/14 entertainment director smoke.
 - `SKILL.md` / `README.md` / `AGENTS.md` / `pyproject.toml` /
-  `install_surgical_media.sh`: v3.6.0, 14 gates, 968 tests (961 passed, 7
-  skipped in the full local run).
+  `install_surgical_media.sh`: v3.6.0, 14 gates, full local suite green at that release.
 - `references/entertainment-director-playbook.md`: psychoacoustic/edit laws,
   scoring formula, CLI examples, troubleshooting.
 

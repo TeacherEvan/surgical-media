@@ -1,4 +1,4 @@
-# Surgical Media (`v3.6.0`)
+# Surgical Media (`v3.6.1`)
 
 **The priority pipeline for surgical-media content generation.** A deterministic, QC-gated,
 research-backed workflow that turns a topic prompt into a social-ready MP4 — mandatory
@@ -59,7 +59,13 @@ read `references/specs-licensing-compliance.md` and re-check live platform rules
 
 | Component | Purpose |
 | :--- | :--- |
-| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.6.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
+| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.6.1): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
+| [`scripts/entertainment_fx.py`](scripts/entertainment_fx.py) | Pure-stdlib SFX synth + deterministic pack/manifest, eye-trace solver, J/L EDL, kinetic ASS, and the additive v3.3 motion/Kokoro/onset/optical helpers |
+| [`scripts/entertainment_gate.py`](scripts/entertainment_gate.py) | v3.6 storyboard tension/flatline/whiplash gate; also re-exports the v3.3 six-dimension `S_ent` gate |
+| [`scripts/entertainment_director.py`](scripts/entertainment_director.py) | v3.6 prompt-to-blueprint compiler (retention anchor, 5 levers, tonal arc, self-gate); also re-exports the v3.3 `compile_blueprint` API |
+| [`scripts/entertainment_v33_gate.py`](scripts/entertainment_v33_gate.py) | Additive v3.3 six-dimension `S_ent` gate with P0 blocks/presets |
+| [`scripts/entertainment_v33_director.py`](scripts/entertainment_v33_director.py) | Additive v3.3 7-scene blueprint director |
+| [`tests/test_entertainment_v33_compat.py`](tests/test_entertainment_v33_compat.py) | 17 offline v3.3 compatibility cases; see `references/entertainment-v33-review.md` |
 | [`scripts/fetch_scene_assets.py`](scripts/fetch_scene_assets.py) | Per-beat licensed imagery acquisition: derives one query per scene, dedupes, merges into one manifest |
 | [`scripts/asset_wire.py`](scripts/asset_wire.py) | Missing link: scores manifest plates against narration/`visual.query`/brief anchors, strips placeholder filler, inserts credited subject imagery into board |
 | [`scripts/relevance_gate.py`](scripts/relevance_gate.py) | Mandatory beat-to-image relevance gate: fails on untracked or off-topic plates (provenance vs beat query) |
@@ -117,7 +123,7 @@ Or everything, in one call: `bash scripts/ci_gates.sh`
 
 ### Verification (local-first)
 
-- **No hosted CI by choice.** GitHub Actions was billing-locked (jobs never started), so the workflow was removed 2026-11-18 rather than left as a permanent red check. `scripts/ci_gates.sh` is the enforced standard and runs on every change: storyboard validation → ruff → format → `mypy --strict` → full `pytest` suite → schema metaschema → example-vs-schema validation → thumbnail smoke gate → draft render + ffprobe QC → advisory `style_lint` → production-job examples → measured loudness/dead-air/safe-zone audit → `conform.py` (13 gates). Run it before pushing; its green exit *is* this repo's quality bar. Install the toolchain with `requirements-dev.txt`.
+- **No hosted CI by choice.** GitHub Actions was billing-locked (jobs never started), so the workflow was removed 2026-11-18 rather than left as a permanent red check. `scripts/ci_gates.sh` is the enforced standard and runs on every change: storyboard validation → ruff → format → `mypy --strict` → full `pytest` suite → schema metaschema → example-vs-schema validation → thumbnail smoke gate → draft render + ffprobe QC → advisory `style_lint` → production-job examples → measured loudness/dead-air/safe-zone audit → `conform.py` (14 gates). Run it before pushing; its green exit *is* this repo's quality bar. Install the toolchain with `requirements-dev.txt`.
 - `main` is protected on GitHub: required linear history, force-push and branch deletion blocked, enforced for admins too. Direct fast-forward pushes remain allowed (the current flow).
 - The decision is recorded in [ADR 0002](docs/adr/0002-local-first-verification.md). An optional GitLab mirror ([`.gitlab-ci.yml`](.gitlab-ci.yml)) executes the identical script once a project is imported: **New project → Import project → Repository by URL** → paste this repo's URL → create. Optionally enable *Settings → Repository → Mirroring* to auto-sync `main`. The mirror is **configured, not verified** — do not treat its presence as a green pipeline until one passes.
 

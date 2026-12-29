@@ -29,9 +29,12 @@ CLI::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 import math
+import re
+import struct
 import sys
 import wave
 from array import array
@@ -1038,8 +1041,656 @@ def detect_beats(
 
 
 # ---------------------------------------------------------------------------
-# CLI
+# v3.3 compatibility layer — motion, Kokoro cadence, onsets
 # ---------------------------------------------------------------------------
+
+
+def expo_out(t: float) -> float:
+    """Fast arrival, silky settle easing in [0, 1]."""
+    u = min(1.0, max(0.0, float(t)))
+    return 1.0 if u >= 1.0 else 1.0 - math.pow(2.0, -10.0 * u)
+
+
+def log_zoom(scale_start: float, scale_end: float, progress: float) -> float:
+    """Perceptually uniform log-space zoom (fast arrival, slow settle)."""
+    start = float(scale_start)
+    end = float(scale_end)
+    if start <= 0.0 or end <= 0.0:
+        raise ValueError("Zoom scales must be strictly positive.")
+    return start * math.pow(end / start, expo_out(progress))
+
+
+def spring_overshoot(
+    t_seconds: float,
+    omega_n: float = 22.0,
+    zeta: float = 0.68,
+) -> float:
+    """Underdamped spring response; overshoots then settles near 1.0."""
+    t = float(t_seconds)
+    if t <= 0.0:
+        return 0.0
+    if zeta >= 1.0:
+        return 1.0 - math.exp(-omega_n * t) * (1.0 + omega_n * t)
+    omega_d = omega_n * math.sqrt(1.0 - zeta * zeta)
+    decay = math.exp(-zeta * omega_n * t)
+    return 1.0 - decay * (
+        math.cos(omega_d * t)
+        + (zeta / math.sqrt(1.0 - zeta * zeta)) * math.sin(omega_d * t)
+    )
+
+
+def impact_shake(
+    frame_idx: int,
+    amplitude_px: float = 14.0,
+    decay: float = 0.18,
+) -> tuple[float, float]:
+    """Damped camera impact micro-shake."""
+    frame = max(0, int(frame_idx))
+    dx = amplitude_px * math.sin(1.4 * frame) * math.exp(-decay * frame)
+    dy = 0.65 * amplitude_px * math.cos(1.9 * frame) * math.exp(-(decay + 0.02) * frame)
+    return (round(dx, 3), round(dy, 3))
+
+
+def boil_offset(
+    frame_idx: int,
+    hold_frames: int = 3,
+    max_px: float = 1.8,
+    seed: int = 1337,
+) -> tuple[float, float]:
+    """Deterministic 'animate on threes' handmade wiggle."""
+    step = max(0, int(frame_idx)) // max(1, int(hold_frames))
+    digest = hashlib.blake2b(f"{seed}:{step}".encode(), digest_size=8).digest()
+    u1, u2 = struct.unpack("<II", digest)
+    nx = (u1 / 0xFFFFFFFF) * 2.0 - 1.0
+    ny = (u2 / 0xFFFFFFFF) * 2.0 - 1.0
+    return (round(nx * max_px, 3), round(ny * max_px, 3))
+
+
+def eye_trace_distance_norm(
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    width: float = 1.0,
+    height: float = 1.0,
+) -> float:
+    """Normalized focal-anchor distance as a fraction of the frame diagonal."""
+    diag = math.hypot(max(1e-6, float(width)), max(1e-6, float(height)))
+    return round(
+        math.hypot(float(p2[0]) - float(p1[0]), float(p2[1]) - float(p1[1])) / diag,
+        4,
+    )
+
+
+def solve_eye_trace_anchor(
+    prev_focal: tuple[float, float],
+    target_focal: tuple[float, float],
+    max_jump_norm: float = 0.09,
+) -> tuple[float, float]:
+    """Clamp the next focal anchor within max_jump_norm of the previous one."""
+    dx = float(target_focal[0]) - float(prev_focal[0])
+    dy = float(target_focal[1]) - float(prev_focal[1])
+    dist = math.hypot(dx, dy)
+    max_dist = float(max_jump_norm) * math.sqrt(2.0)
+    if dist <= max_dist or dist <= 1e-9:
+        return (round(float(target_focal[0]), 4), round(float(target_focal[1]), 4))
+    scale = max_dist / dist
+    nx = min(0.85, max(0.15, float(prev_focal[0]) + dx * scale))
+    ny = min(0.75, max(0.20, float(prev_focal[1]) + dy * scale))
+    return (round(nx, 4), round(ny, 4))
+
+
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
+
+
+def chunk_for_kokoro(
+    text: str,
+    target_min_words: int = 16,
+    target_max_words: int = 42,
+) -> list[dict[str, object]]:
+    """Split narration into Kokoro-friendly chunks, flagging tiny punchlines."""
+    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)", "", text).strip()
+    sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(cleaned) if s.strip()]
+    chunks: list[dict[str, object]] = []
+    buf: list[str] = []
+    buf_words = 0
+
+    def flush() -> None:
+        nonlocal buf, buf_words
+        if not buf:
+            return
+        chunks.append(
+            {
+                "text": " ".join(buf),
+                "word_count": buf_words,
+                "needs_carrier": buf_words < 6,
+            }
+        )
+        buf = []
+        buf_words = 0
+
+    for sentence in sentences:
+        count = len(sentence.split())
+        if buf_words > 0 and buf_words + count > target_max_words:
+            flush()
+        buf.append(sentence)
+        buf_words += count
+        if buf_words >= target_min_words:
+            flush()
+    flush()
+    return chunks
+
+
+def wrap_carrier_punchline(punchline: str) -> dict[str, object]:
+    """Wrap a short punchline in a neutral carrier phrase for Kokoro."""
+    clean = punchline.strip().rstrip(".!?")
+    prefix = "Honestly, when you look at the real numbers,"
+    suffix = "and nothing else even comes close."
+    carrier = f"{prefix} {clean}, {suffix}"
+    target_words = [
+        re.sub(r"[^a-zA-Z0-9']+", "", word).lower()
+        for word in clean.split()
+        if word.strip()
+    ]
+    prefix_words = len(prefix.split())
+    return {
+        "original": punchline.strip(),
+        "carrier_text": carrier,
+        "target_words": target_words,
+        "start_word_index": prefix_words,
+        "end_word_index_exclusive": prefix_words + len(target_words),
+        "pad_before_ms": 15,
+        "pad_after_ms": 45,
+    }
+
+
+def detect_bgm_onsets(
+    wav_path: Path,
+    hop_ms: int = 25,
+    sensitivity: float = 1.45,
+    min_gap_s: float = 0.28,
+) -> list[float]:
+    """Detect beat onsets (seconds) from a 16-bit PCM WAV via RMS flux."""
+    with wave.open(str(wav_path), "rb") as wf:
+        rate = wf.getframerate()
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        if sampwidth != 2:
+            raise ValueError(f"Expected 16-bit PCM WAV, got sampwidth={sampwidth}.")
+        hop_frames = max(1, int(rate * hop_ms / 1000))
+        energies: list[float] = []
+        while True:
+            raw = wf.readframes(hop_frames)
+            if len(raw) < hop_frames * channels * 2:
+                break
+            samples = struct.unpack(f"<{len(raw) // 2}h", raw)
+            energies.append(math.sqrt(sum(s * s for s in samples) / len(samples)))
+
+    onsets: list[float] = []
+    window = max(4, int(400 / hop_ms))
+    for index in range(window, len(energies)):
+        local_avg = sum(energies[index - window : index]) / window
+        flux = energies[index] - energies[index - 1]
+        if flux > 0.0 and local_avg > 0.0 and energies[index] > local_avg * sensitivity:
+            t_sec = round(index * hop_ms / 1000.0, 3)
+            if not onsets or (t_sec - onsets[-1]) >= min_gap_s:
+                onsets.append(t_sec)
+    return onsets
+
+
+def snap_cuts_to_beats(
+    cut_times_s: Sequence[float],
+    beat_onsets_s: Sequence[float],
+    max_shift_s: float = 0.12,
+    lead_frames: int = 1,
+    fps: float = 30.0,
+) -> list[float]:
+    """Snap cuts to nearby beats, leading by ``lead_frames`` by default."""
+    if not beat_onsets_s:
+        return [round(float(t), 3) for t in cut_times_s]
+    lead_s = lead_frames / max(1.0, fps)
+    snapped: list[float] = []
+    for cut in cut_times_s:
+        nearest = min(beat_onsets_s, key=lambda beat: abs(beat - cut))
+        if abs(nearest - cut) <= max_shift_s:
+            snapped.append(round(max(0.0, nearest - lead_s), 3))
+        else:
+            snapped.append(round(float(cut), 3))
+    return snapped
+
+
+def linear_sidechain_threshold(mean_volume_db: float, margin_db: float = 4.0) -> float:
+    """Convert FFmpeg mean_volume dB to a linear sidechain threshold."""
+    value = math.pow(10.0, (float(mean_volume_db) - margin_db) / 20.0)
+    return round(max(0.001, min(0.95, value)), 5)
+
+
+def build_halation_filter(
+    *,
+    tight_opacity: float = 0.16,
+    mid_opacity: float = 0.12,
+    wide_opacity: float = 0.08,
+    grain_strength: int = 4,
+) -> str:
+    """YUV -> gbrp -> YUV 1:4:12 CineStill red-orange halation graph."""
+    return (
+        "[0:v]eq=contrast=1.04:saturation=1.05,vignette=PI/6,split=4[base][h1][h2][h3];"
+        "[h1]lutyuv=y='if(gt(val,185),(val-185)*3.6,0)':u=128:v=128,format=gbrp,"
+        "colorchannelmixer=rr=1.0:rg=0:rb=0:gr=0.22:gg=0:gb=0:br=0:bg=0:bb=0,"
+        "gblur=sigma=6:steps=2[halo_tight];"
+        "[h2]lutyuv=y='if(gt(val,195),(val-195)*4.2,0)':u=128:v=128,format=gbrp,"
+        "colorchannelmixer=rr=1.0:rg=0:rb=0:gr=0.14:gg=0:gb=0:br=0:bg=0:bb=0,"
+        "gblur=sigma=24:steps=3[halo_mid];"
+        "[h3]lutyuv=y='if(gt(val,205),(val-205)*5.0,0)':u=128:v=128,format=gbrp,"
+        "colorchannelmixer=rr=0.85:rg=0:rb=0:gr=0.06:gg=0:gb=0:br=0:bg=0:bb=0,"
+        "gblur=sigma=64:steps=4[halo_wide];"
+        "[base]format=gbrp[base_rgb];"
+        f"[base_rgb][halo_tight]blend=all_mode=screen:all_opacity={tight_opacity:.2f}[s1];"
+        f"[s1][halo_mid]blend=all_mode=screen:all_opacity={mid_opacity:.2f}[s2];"
+        f"[s2][halo_wide]blend=all_mode=screen:all_opacity={wide_opacity:.2f},"
+        f"format=yuv420p,noise=alls={int(grain_strength)}:allf=t+u[vout]"
+    )
+
+
+def build_whip_pan_filter(
+    offset_s: float,
+    duration_s: float = 0.22,
+    direction: str = "slideleft",
+    fps: int = 30,
+) -> str:
+    """Peak-coverage whip-pan transition with gated directional blur."""
+    t0 = max(0.0, float(offset_s) - 0.02)
+    t1 = float(offset_s) + duration_s + 0.02
+    angle = 0 if direction in ("slideleft", "slideright") else 90
+    return (
+        f"[0:v]fps={fps},format=yuv420p[a];"
+        f"[1:v]fps={fps},format=yuv420p[b];"
+        f"[a][b]xfade=transition={direction}:duration={duration_s:.3f}:"
+        f"offset={float(offset_s):.3f},"
+        f"dblur=angle={angle}:radius=58:enable='between(t,{t0:.3f},{t1:.3f})',"
+        f"tmix=frames=3:weights='1 2 1':enable='between(t,{t0:.3f},{t1:.3f})'[vout]"
+    )
+
+
+def build_dramatic_audio_mix_filter(
+    *,
+    voice_mean_db: float = -22.0,
+    bgm_gain_db: float = -9.0,
+    lowpass_windows: Sequence[tuple[float, float]] = (),
+    vacuum_windows: Sequence[tuple[float, float]] = (),
+    sfx_delays_ms: Sequence[int] = (),
+    target_lufs: float = -14.0,
+) -> str:
+    """Build the 3-layer broadcast mix (VO split, ducked BGM, normalized SFX)."""
+    threshold = linear_sidechain_threshold(voice_mean_db)
+    parts: list[str] = [
+        (
+            "[1:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
+            "highpass=f=85,equalizer=f=3500:t=q:w=1.2:g=2,"
+            "acompressor=threshold=-18dB:ratio=3:attack=5:release=80,"
+            "asplit=2[sc][vox]"
+        ),
+    ]
+
+    bgm_chain = [
+        "[2:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
+        "aloop=loop=-1:size=2e+09",
+    ]
+    for start, end in lowpass_windows:
+        bgm_chain.append(
+            f"lowpass=f=450:enable='between(t,{float(start):.3f},{float(end):.3f})'"
+        )
+    for start, end in vacuum_windows:
+        bgm_chain.append(
+            f"volume=0:enable='between(t,{float(start):.3f},{float(end):.3f})'"
+        )
+    bgm_chain.append(f"volume={float(bgm_gain_db):.1f}dB[bgm_pre]")
+    parts.append(",".join(bgm_chain))
+
+    parts.append(
+        f"[bgm_pre][sc]sidechaincompress=threshold={threshold}:ratio=7:"
+        f"attack=10:release=700:makeup=1[bgm_duck]"
+    )
+
+    mix_labels = ["[vox]", "[bgm_duck]"]
+    for index, delay_ms in enumerate(sfx_delays_ms):
+        input_index = 3 + index
+        label = f"[sfx{index}]"
+        parts.append(
+            f"[{input_index}:a]aformat=sample_fmts=fltp:sample_rates=48000:"
+            f"channel_layouts=stereo,volume=-17dB,"
+            f"adelay={int(delay_ms)}|{int(delay_ms)}{label}"
+        )
+        mix_labels.append(label)
+
+    parts.append(
+        f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:"
+        f"dropout_transition=0:normalize=0,"
+        f"loudnorm=I={float(target_lufs):.1f}:TP=-1.5:LRA=11[aout]"
+    )
+    return ";".join(parts)
+
+
+def _det_lcg_noise(seed: int, n_samples: int) -> list[float]:
+    """Deterministic LCG noise in [-1, 1] for bit-exact procedural foley."""
+    state = seed & 0xFFFFFFFF
+    out: list[float] = []
+    for _ in range(n_samples):
+        state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+        out.append((state / 0xFFFFFFFF) * 2.0 - 1.0)
+    return out
+
+
+def write_stereo_wav_16bit(
+    dest: Path,
+    left: Sequence[float],
+    right: Sequence[float],
+    sample_rate: int = 48000,
+) -> Path:
+    """Write a normalized 48 kHz stereo 16-bit PCM WAV with stdlib only."""
+    n = min(len(left), len(right))
+    peak = max((max(abs(left[i]), abs(right[i])) for i in range(n)), default=1.0)
+    norm = (0.92 / peak) if peak > 0.92 else 1.0
+    frames = bytearray(n * 4)
+    for index in range(n):
+        left_int = max(-32767, min(32767, int(left[index] * norm * 32767.0)))
+        right_int = max(-32767, min(32767, int(right[index] * norm * 32767.0)))
+        struct.pack_into("<hh", frames, index * 4, left_int, right_int)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(dest), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(bytes(frames))
+    return dest
+
+
+def synthesize_sub_drop_phone_ready(
+    dest: Path,
+    duration_s: float = 0.55,
+    sample_rate: int = 48000,
+) -> Path:
+    """Missing-fundamental sub drop with harmonics and a 3.5 kHz transient."""
+    n = int(duration_s * sample_rate)
+    phase = 0.0
+    left: list[float] = []
+    right: list[float] = []
+    for index in range(n):
+        t = index / sample_rate
+        f0 = 105.0 * math.exp(-5.0 * t) + 48.0
+        phase += 2.0 * math.pi * f0 / sample_rate
+        env = math.exp(-4.0 * t) * min(1.0, t / 0.004)
+        body = (
+            0.54 * math.sin(phase)
+            + 0.24 * math.sin(2.0 * phase)
+            + 0.14 * math.sin(3.0 * phase)
+            + 0.08 * math.sin(4.0 * phase)
+        ) * env
+        click = 0.18 * math.sin(2.0 * math.pi * 3500.0 * t) * math.exp(-180.0 * t)
+        value = body + click
+        left.append(value)
+        right.append(value)
+    return write_stereo_wav_16bit(dest, left, right, sample_rate)
+
+
+def synthesize_shepard_riser(
+    dest: Path,
+    duration_s: float = 1.60,
+    octaves: int = 6,
+    sweep_rate_oct_per_s: float = 0.45,
+    sample_rate: int = 48000,
+) -> Path:
+    """Shepard-Risset infinite tension glissando with a Gaussian bell."""
+    n = int(duration_s * sample_rate)
+    phases = [0.0] * octaves
+    left: list[float] = []
+    right: list[float] = []
+    for index in range(n):
+        t = index / sample_rate
+        progress = t / max(1e-6, duration_s)
+        swell = math.pow(progress, 1.8) * (1.0 - max(0.0, (progress - 0.94) / 0.06))
+        sig_l = 0.0
+        sig_r = 0.0
+        for k in range(octaves):
+            u = ((k + sweep_rate_oct_per_s * t) % octaves) / float(octaves)
+            freq = 55.0 * math.pow(2.0, octaves * u)
+            weight = math.exp(-0.5 * math.pow((u - 0.5) / 0.18, 2.0))
+            phases[k] += 2.0 * math.pi * freq / sample_rate
+            pan = 0.5 + 0.18 * math.sin(2.0 * math.pi * 0.7 * t + k)
+            value = weight * math.sin(phases[k])
+            sig_l += value * (1.0 - pan)
+            sig_r += value * pan
+        scale = swell / max(1.0, octaves * 0.45)
+        left.append(sig_l * scale)
+        right.append(sig_r * scale)
+    return write_stereo_wav_16bit(dest, left, right, sample_rate)
+
+
+def synthesize_sfx_pack_stdlib(
+    out_dir: Path,
+    sample_rate: int = 48000,
+) -> list[Path]:
+    """Generate the seven-file stereo studio SFX pack with no external binaries."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    generated: list[Path] = []
+
+    generated.append(
+        synthesize_sub_drop_phone_ready(out_dir / "sub_drop.wav", 0.55, sample_rate)
+    )
+    generated.append(
+        synthesize_shepard_riser(
+            out_dir / "shepard_riser.wav", 1.60, 6, 0.45, sample_rate
+        )
+    )
+
+    n_whoosh = int(0.32 * sample_rate)
+    noise = _det_lcg_noise(1337, n_whoosh)
+    lp = 0.0
+    left: list[float] = []
+    right: list[float] = []
+    for index, sample in enumerate(noise):
+        t = index / sample_rate
+        progress = t / 0.32
+        alpha = 0.04 + 0.24 * math.sin(math.pi * progress)
+        lp = lp + alpha * (sample - lp)
+        envelope = math.sin(math.pi * progress) ** 1.6
+        pan = progress
+        left.append(lp * envelope * math.cos(pan * math.pi * 0.5))
+        right.append(lp * envelope * math.sin(pan * math.pi * 0.5))
+    generated.append(
+        write_stereo_wav_16bit(out_dir / "whoosh_whip.wav", left, right, sample_rate)
+    )
+
+    n_pop = int(0.12 * sample_rate)
+    phase = 0.0
+    pop_left: list[float] = []
+    for index in range(n_pop):
+        t = index / sample_rate
+        freq = 320.0 + 920.0 * math.exp(-36.0 * t)
+        phase += 2.0 * math.pi * freq / sample_rate
+        pop_left.append(math.sin(phase) * math.exp(-26.0 * t))
+    generated.append(
+        write_stereo_wav_16bit(out_dir / "pop_ui.wav", pop_left, pop_left, sample_rate)
+    )
+
+    n_chime = int(0.45 * sample_rate)
+    chime_left: list[float] = []
+    chime_right: list[float] = []
+    for index in range(n_chime):
+        t = index / sample_rate
+        envelope = math.exp(-6.5 * t) * min(1.0, t / 0.005)
+        value = (
+            0.55 * math.sin(2.0 * math.pi * 880.0 * t)
+            + 0.30 * math.sin(2.0 * math.pi * 1318.5 * t)
+            + 0.15 * math.sin(2.0 * math.pi * 1975.5 * t)
+        ) * envelope
+        chime_left.append(value)
+        chime_right.append(value * 0.96)
+    generated.append(
+        write_stereo_wav_16bit(
+            out_dir / "chime_payoff.wav", chime_left, chime_right, sample_rate
+        )
+    )
+
+    n_tick = int(0.035 * sample_rate)
+    tick_noise = _det_lcg_noise(9001, n_tick)
+    previous = 0.0
+    tick_left: list[float] = []
+    for sample in tick_noise:
+        high_pass = sample - previous
+        previous = sample
+        tick_left.append(high_pass * math.exp(-120.0 * (len(tick_left) / sample_rate)))
+    generated.append(
+        write_stereo_wav_16bit(
+            out_dir / "tick_type.wav", tick_left, tick_left, sample_rate
+        )
+    )
+
+    n_stop = int(0.35 * sample_rate)
+    phase = 0.0
+    stop_left: list[float] = []
+    for index in range(n_stop):
+        t = index / sample_rate
+        freq = 440.0 * math.exp(-9.5 * t) + 42.0
+        phase += 2.0 * math.pi * freq / sample_rate
+        stop_left.append(
+            (0.7 * math.sin(phase) + 0.3 * math.sin(2.0 * phase)) * math.exp(-4.8 * t)
+        )
+    generated.append(
+        write_stereo_wav_16bit(
+            out_dir / "record_stop.wav", stop_left, stop_left, sample_rate
+        )
+    )
+
+    return generated
+
+
+def _hex_to_ass_bgr(hex_rgb: str) -> str:
+    """Convert '#RRGGBB' to ASS '&H00BBGGRR&' notation."""
+    clean = hex_rgb.strip().lstrip("#")
+    if len(clean) != 6:
+        return "&H00FFFFFF&"
+    red, green, blue = clean[0:2], clean[2:4], clean[4:6]
+    return f"&H00{blue.upper()}{green.upper()}{red.upper()}&"
+
+
+def _fmt_ass_time(seconds: float) -> str:
+    total = max(0.0, float(seconds))
+    hours = int(total // 3600)
+    minutes = int((total % 3600) // 60)
+    remainder = total % 60.0
+    centis = round((remainder - int(remainder)) * 100)
+    whole = int(remainder)
+    if centis == 100:
+        whole += 1
+        centis = 0
+    return f"{hours}:{minutes:02d}:{whole:02d}.{centis:02d}"
+
+
+def compile_j_cut_edl(
+    scenes: Sequence[dict[str, Any]],
+    j_cut_lead_s: float = 0.095,
+    l_cut_tail_s: float = 0.060,
+) -> list[dict[str, Any]]:
+    """Compile scene durations into an audio-leading J/L-cut EDL."""
+    edl: list[dict[str, Any]] = []
+    cursor = 0.0
+    for index, scene in enumerate(scenes):
+        duration = float(scene.get("duration_s", 2.5))
+        video_in = round(cursor, 3)
+        video_out = round(cursor + duration, 3)
+        audio_in = round(max(0.0, video_in - j_cut_lead_s), 3) if index > 0 else 0.0
+        audio_out = round(
+            video_out + (l_cut_tail_s if index < len(scenes) - 1 else 0.0), 3
+        )
+        vacuum_ms = int(
+            scene.get("vacuum_ms", 0) or scene.get("pre_punchline_silence_ms", 0) or 0
+        )
+        vacuum_window = (
+            [round(max(0.0, video_in - vacuum_ms / 1000.0), 3), video_in]
+            if vacuum_ms > 0
+            else None
+        )
+        edl.append(
+            {
+                "id": scene.get("id", f"s{index + 1:02d}"),
+                "video_in_s": video_in,
+                "video_out_s": video_out,
+                "audio_in_s": audio_in,
+                "audio_out_s": audio_out,
+                "sfx_trigger_s": round(max(0.0, video_in - 0.085), 3),
+                "vacuum_mute_window_s": vacuum_window,
+            }
+        )
+        cursor += duration
+    return edl
+
+
+def generate_kinetic_ass(
+    word_timings: Sequence[dict[str, Any]],
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    safe_box: tuple[int, int, int, int] = (80, 300, 930, 1500),
+    font_name: str = "Inter Bold",
+    font_size: int = 74,
+    primary_hex: str = "#FFFFFF",
+    accent_hex: str = "#00E5FF",
+    chunk_size: int = 3,
+) -> str:
+    """Generate safe-zone-clamped Hormozi-style kinetic ASS subtitles."""
+    center_x = (safe_box[0] + safe_box[2]) // 2
+    center_y = int(safe_box[1] + (safe_box[3] - safe_box[1]) * 0.78)
+    primary = _hex_to_ass_bgr(primary_hex)
+    accent = _hex_to_ass_bgr(accent_hex)
+
+    lines = [
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {width}",
+        f"PlayResY: {height}",
+        "ScaledBorderAndShadow: yes",
+        "",
+        "[V4+ Styles]",
+        (
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
+            "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
+            "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"
+        ),
+        (
+            f"Style: Kinetic,{font_name},{font_size},{primary},{accent},&H00101010&,&H64000000&,"
+            f"-1,0,0,0,100,100,0,0,1,4,2,5,40,40,40,1"
+        ),
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+
+    chunks = [
+        word_timings[index : index + chunk_size]
+        for index in range(0, len(word_timings), chunk_size)
+    ]
+    for group in chunks:
+        if not group:
+            continue
+        for active_index, active_word in enumerate(group):
+            start = _fmt_ass_time(float(active_word["start"]))
+            end = _fmt_ass_time(float(active_word["end"]))
+            tokens: list[str] = []
+            for index, item in enumerate(group):
+                token = str(item["word"]).replace("{", "").replace("}", "")
+                if index == active_index:
+                    color = accent if item.get("emphasis", True) else primary
+                    tokens.append(f"{{\\c{color}}}{token.upper()}{{\\c{primary}}}")
+                else:
+                    tokens.append(token.upper())
+            animation = (
+                f"{{\\an5\\pos({center_x},{center_y})\\fscx86\\fscy86"
+                f"\\t(0,75,\\fscx113\\fscy113)\\t(75,140,\\fscx100\\fscy100)}}"
+            )
+            lines.append(
+                f"Dialogue: 0,{start},{end},Kinetic,,0,0,0,,{animation}"
+                f"{' '.join(tokens)}"
+            )
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1074,6 +1725,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_ass.add_argument("--accent", default="#FFD166")
     p_ass.add_argument("--max-chars", type=int, default=42)
     p_ass.add_argument("--no-bounce", action="store_true")
+
+    p_chunk = sub.add_parser("chunk-kokoro", help="split narration into Kokoro chunks")
+    p_chunk.add_argument("text", help="narration text to chunk")
+    p_wrap = sub.add_parser(
+        "wrap-punchline", help="wrap a short punchline in a carrier"
+    )
+    p_wrap.add_argument("punchline", help="short punchline to wrap")
 
     args = parser.parse_args(argv)
     if args.cmd == "pack":
@@ -1112,6 +1770,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+    if args.cmd == "chunk-kokoro":
+        print(json.dumps({"chunks": chunk_for_kokoro(args.text)}, indent=2))
+        return 0
+    if args.cmd == "wrap-punchline":
+        print(json.dumps(wrap_carrier_punchline(args.punchline), indent=2))
         return 0
     return 2
 

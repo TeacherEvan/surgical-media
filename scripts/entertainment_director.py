@@ -31,7 +31,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import entertainment_fx as fx
 import entertainment_gate as gate
@@ -698,3 +698,34 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
+
+
+def compile_blueprint(
+    prompt: str,
+    *,
+    preset: str = "shorts_9x16",
+    archetype_override: str | None = None,
+) -> dict[str, Any]:
+    """v3.3 compatibility entry point (blueprint with hooks/retention anchor)."""
+    from entertainment_v33_director import compile_blueprint as _impl
+
+    return cast(
+        dict[str, Any],
+        _impl(
+            prompt,
+            preset=preset,
+            archetype_override=archetype_override,
+        ),
+    )
+
+
+def write_production_bundle(
+    blueprint: dict[str, Any],
+    out_dir: Path,
+    *,
+    with_sfx: bool = False,
+) -> dict[str, Path]:
+    """v3.3 compatibility writer (script/storyboard/EDL/ASS/treatment)."""
+    from entertainment_v33_director import write_production_bundle as _impl
+
+    return cast(dict[str, Path], _impl(blueprint, out_dir, with_sfx=with_sfx))
