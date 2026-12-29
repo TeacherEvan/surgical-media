@@ -49,6 +49,12 @@
           "scene_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9_-]+$" },
           "archetype": { "type": "string", "enum": ["geometry_rig", "doc_essay", "code_report", "mixed"] },
           "narration": { "type": "string", "maxLength": 2000 },
+          "focal_x": { "type": "number", "minimum": 0, "maximum": 1,
+            "description": "Normalized focal anchor (0..1) used by the eye-trace gate." },
+          "focal_y": { "type": "number", "minimum": 0, "maximum": 1,
+            "description": "Normalized focal anchor (0..1) used by the eye-trace gate." },
+          "focal_label": { "type": "string", "maxLength": 80,
+            "description": "Optional human-readable anchor label." },
           "visual": {
             "type": "object",
             "unevaluatedProperties": false,

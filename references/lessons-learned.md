@@ -230,3 +230,22 @@ pills). Rule: **photograph first, boxless stroked text only.**
   uv tools: `auto-editor` 31.13.0 (~/.local/bin/auto-editor — automatic
   silence/motion cuts, `--export` EDL) and `scenedetect` 0.7.4
   (~/.local/bin/scenedetect — shot-boundary detection for downloaded footage).
+
+## 15. Entertainment pass (v3.6.0): schema anchoring, scaffold honesty, and exit-code tiers
+
+- Scene-level `focal_x`/`focal_y` were rejected by
+  `unevaluatedProperties: false` until the storyboard schema gained optional
+  `focal_x`/`focal_y`/`focal_label`. Validate director output against the real
+  schema in the test suite — the first blueprint build failed there, not in the
+  gate. Optional fields keep old boards valid and let the gate default to centre.
+- The director is a deterministic template scaffold, not a research or VO engine.
+  The treatment and `manifest.json` say so explicitly; never let a generated
+  narration line read as a sourced claim.
+- Gate blocking is two-tier: score < 60 or a >25% eye-trace jump is BLOCK (1);
+  score < 92 or any flat zone/warning is REVISE (2). A deliberately empty
+  2×20s board scores ~37 and correctly blocks, so the exit-code test uses a
+  moderate 2×8s flat board for REVISE and keeps the extreme case as a blocker
+  fixture.
+- Per-event ASS sizing needs `\fscx/\fscy`, not just a fitted `size` local: the
+  ASS `Style` line carries one global font, so a long line only shrinks when the
+  event scales it. The suite asserts scale ≤ 100 and positions inside the safe box.

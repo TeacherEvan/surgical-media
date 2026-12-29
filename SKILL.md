@@ -1,7 +1,7 @@
 ---
 name: surgical-media
 description: "Use when building YouTube, TikTok or Reels social video."
-version: 3.5.0
+version: 3.6.0
 author: "TeacherEvan, Hermes Agent"
 license: MIT
 platforms: [linux, macos]
@@ -13,7 +13,7 @@ metadata:
     related_skills: [video-production-pipeline, surgical-investigation, surgical-orchestration, surgical-audit]
 ---
 
-# Surgical Media (v3.5.0) — Image-First Social Video Pipeline
+# Surgical Media (v3.6.0) — Image-First Social Video Pipeline
 
 Deterministic, monetization-safe path from a topic prompt to a verified MP4.
 **The subject must be on screen.** Every capability ships as tested code (`tests/`).
@@ -234,6 +234,31 @@ Checklist in `references/production-protocol.md`:
 `auto-editor` (`~/.local/bin/auto-editor`, v31, EDL/silence cuts), `scenedetect` (`~/.local/bin/scenedetect`,
 shot detection), `yt-dlp` (`/usr/bin/yt-dlp`, `references/video-sourcing-ytdlp.md`), `ffmpeg` (`loudnorm`, `silencedetect`).
 
+## Entertainment pass — cinema physics & retention (opt-in)
+
+For short-form explainers/hooks, compile a retention-first blueprint before the
+normal image-first pipeline:
+
+    python3 scripts/entertainment_director.py "why octopuses change color" \
+        --out ./blueprint --seconds 30 [--sfx]
+
+Writes `script.json`, `storyboard.json` (focal anchors), `timeline_edl.json`
+(J/L cuts), `captions.ass` (safe-zone kinetic), `production_treatment.md`,
+`gate_report.json`, optional `sfx/`. The director self-gates: 0 = SHIP (≥92),
+2 = REVISE, 1 = BLOCK. `--sfx` is opt-in; synth slots stay muted by default.
+
+Audit an existing board:
+
+    python3 scripts/entertainment_gate.py --storyboard storyboard.json \
+        [--audio mix.wav] [--out gate_report.json]
+
+The gate builds a sawtooth tension curve per scene, flags flatline zones
+(≥1.5 s at ≤0.02 tension/s, mean ≤0.35), and checks focal-anchor jumps across
+cuts against 10% of the frame diagonal (>25% blocks). Physics: sub drops lead
+with 110/220 Hz for phone speakers; the Shepard riser sweeps six octaves;
+J-cuts lead audio, L-cuts let it run past picture; captions clamp and scale to
+the safe box. Details: `references/entertainment-director-playbook.md`.
+
 ## Hard invariants
 
 1. **Real subject photography on screen** — target 100% (≥60% floor); overlays/3D are accents, not substitutes.
@@ -246,7 +271,7 @@ shot detection), `yt-dlp` (`/usr/bin/yt-dlp`, `references/video-sourcing-ytdlp.m
 
 ## Verification
 
-`bash scripts/ci_gates.sh` (13 local gates; exit 3 = fail). Before delivery run
+`bash scripts/ci_gates.sh` (14 local gates; exit 3 = fail). Before delivery run
 `ffmpeg -v error -i final.mp4 -f null -` (full decode pass). On this host run pytest with `TMPDIR=/tmp`
 for snap-Chromium browser tests (`references/lessons-learned.md`).
 
@@ -273,4 +298,4 @@ for snap-Chromium browser tests (`references/lessons-learned.md`).
 
 ## References
 
-`references/lessons-learned.md` · `references/production-protocol.md` · `references/platform-parity.md` · `references/video-sourcing-ytdlp.md` · `references/music-video-pitfalls.md` · `references/gameplay-footage.md` · `references/photo-essay-boards.md` · `references/mcp-toolkit.md` · `references/specs-licensing-compliance.md` · `{style-and-architecture,pipeline-scripts,render-templates,storyboard-guide,archetypes,ffmpeg-encoding,job-workflow,video_fast_path}.md` · `examples/photo_essay_storyboard.json`.
+`references/lessons-learned.md` · `references/production-protocol.md` · `references/platform-parity.md` · `references/video-sourcing-ytdlp.md` · `references/music-video-pitfalls.md` · `references/gameplay-footage.md` · `references/photo-essay-boards.md` · `references/mcp-toolkit.md` · `references/specs-licensing-compliance.md` · `references/entertainment-director-playbook.md` · `{style-and-architecture,pipeline-scripts,render-templates,storyboard-guide,archetypes,ffmpeg-encoding,job-workflow,video_fast_path}.md` · `examples/photo_essay_storyboard.json`.

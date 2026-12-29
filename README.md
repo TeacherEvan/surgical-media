@@ -1,4 +1,4 @@
-# Surgical Media (`v3.5.0`)
+# Surgical Media (`v3.6.0`)
 
 **The priority pipeline for surgical-media content generation.** A deterministic, QC-gated,
 research-backed workflow that turns a topic prompt into a social-ready MP4 — mandatory
@@ -59,7 +59,7 @@ read `references/specs-licensing-compliance.md` and re-check live platform rules
 
 | Component | Purpose |
 | :--- | :--- |
-| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.5.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
+| [`SKILL.md`](SKILL.md) | **Priority pipeline** (v3.6.0): image-first 8-step orchestration, invariants, gotchas (≤300 lines) |
 | [`scripts/fetch_scene_assets.py`](scripts/fetch_scene_assets.py) | Per-beat licensed imagery acquisition: derives one query per scene, dedupes, merges into one manifest |
 | [`scripts/asset_wire.py`](scripts/asset_wire.py) | Missing link: scores manifest plates against narration/`visual.query`/brief anchors, strips placeholder filler, inserts credited subject imagery into board |
 | [`scripts/relevance_gate.py`](scripts/relevance_gate.py) | Mandatory beat-to-image relevance gate: fails on untracked or off-topic plates (provenance vs beat query) |

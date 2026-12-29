@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install_surgical_media.sh — Installs or refreshes the surgical-media skill cleanly.
 #
-# v3.5.0 is the priority social-video pipeline. Installs:
+# v3.6.0 is the priority social-video pipeline. Installs:
 #   SKILL.md, README.md, LICENSE, AGENTS.md, CHANGELOG.md, SECURITY.md
 #   pyproject.toml, requirements*.txt (so README's install commands work in-place)
 #   scripts/ (all runtime CLIs + ci_gates.sh + engine library)
@@ -22,7 +22,7 @@
 
 set -euo pipefail
 
-VERSION="3.5.0"
+VERSION="3.6.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 install_one_target() {
@@ -131,6 +131,18 @@ install_one_target() {
   }
   grep -q "def check_project" "${target_dir}/scripts/production_check.py" || {
     echo "[install_surgical_media] ERROR: v${VERSION} production_check.py missing in ${target_dir}" >&2
+    exit 3
+  }
+  grep -q "def build_kinetic_captions" "${target_dir}/scripts/entertainment_fx.py" || {
+    echo "[install_surgical_media] ERROR: v3.6.0 entertainment_fx.py missing in ${target_dir}" >&2
+    exit 3
+  }
+  grep -q "def evaluate_storyboard" "${target_dir}/scripts/entertainment_gate.py" || {
+    echo "[install_surgical_media] ERROR: v3.6.0 entertainment_gate.py missing in ${target_dir}" >&2
+    exit 3
+  }
+  grep -q "^def build(" "${target_dir}/scripts/entertainment_director.py" || {
+    echo "[install_surgical_media] ERROR: v3.6.0 entertainment_director.py missing in ${target_dir}" >&2
     exit 3
   }
   echo "[install_surgical_media] Verified v${VERSION} in ${target_dir}."

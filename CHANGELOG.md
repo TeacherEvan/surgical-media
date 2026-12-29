@@ -9,6 +9,34 @@ removed 2026-11-18 (billing-locked; jobs never started). Local gates
 (`bash scripts/ci_gates.sh`) are the enforced standard; the GitLab mirror
 (`.gitlab-ci.yml`) is configured, not verified.
 
+## [v3.6.0] — 2026-12-29
+
+### Entertainment & cinema-physics pass (opt-in)
+
+- New `scripts/entertainment_fx.py`: pure-stdlib 48 kHz synth (phone-ready sub
+  drops with 110/220 Hz reinforcement + 3.5 kHz transient, 6-octave
+  Shepard–Risset riser, whooshes, pops, ticks, chimes, vinyl stops), a
+  deterministic SFX pack + manifest, an eye-trace jump/clamp solver, a J/L-cut
+  EDL compiler, and safe-zone kinetic ASS with per-event scale, overshoot bounce
+  and accent colours.
+- New `scripts/entertainment_gate.py`: sawtooth tension curve, flatline zones,
+  eye-trace whiplash, score/exit codes (0 SHIP / 2 REVISE / 1 BLOCK) and a full
+  JSON report.
+- New `scripts/entertainment_director.py`: prompt → retention anchor, five-lever
+  hook plan, tonal arc, schema-valid `script.json`/`storyboard.json` (with
+  `focal_x`/`focal_y`), J/L `timeline_edl.json`, `captions.ass`,
+  `production_treatment.md`, self-gate, and optional `sfx/` pack.
+- New `tests/test_entertainment_suite.py` (15 tests: DSP, beat detection, eye
+  trace, EDL, ASS, gate exit codes, director E2E, AST hygiene).
+- `schemas/storyboard.schema.json`: optional `focal_x`, `focal_y`,
+  `focal_label` (0..1) for eye-trace anchoring; backward compatible.
+- `scripts/ci_gates.sh`: gate 14/14 entertainment director smoke.
+- `SKILL.md` / `README.md` / `AGENTS.md` / `pyproject.toml` /
+  `install_surgical_media.sh`: v3.6.0, 14 gates, 950 tests (943 passed, 7
+  skipped in the full local run).
+- `references/entertainment-director-playbook.md`: psychoacoustic/edit laws,
+  scoring formula, CLI examples, troubleshooting.
+
 ## [v3.5.0] — 2026-12-26
 
 ### Editing polish — transitions, mention sync, neat credits, footage tools
