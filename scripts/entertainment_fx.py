@@ -2,8 +2,8 @@
 """entertainment_fx.py — procedural cinema audio and edit physics.
 
 Pure standard library (``wave``/``math``/``array``/``json``). No NumPy, no
-FFmpeg, no third-party packages: every synth writes a plain 48 kHz stereo WAV
-that any player or ``ffmpeg`` can consume.
+FFmpeg, no third-party packages: every synth writes a plain 48 kHz WAV, with a
+stereo-panned whoosh and mono one-shots.
 
 Three jobs, kept deliberately separate:
 
@@ -123,6 +123,21 @@ def analyze_samples(samples: Sequence[float], rate: int = RATE) -> dict[str, flo
         "peak": round(_peak(samples), 6),
         "rms": round(rms(samples), 6),
         "db_peak": round(20.0 * math.log10(max(_peak(samples), 1e-12)), 2),
+    }
+
+
+def analyze_stereo(
+    left: Sequence[float], right: Sequence[float], rate: int = RATE
+) -> dict[str, float]:
+    """Waveform report for a stereo pair: true peak and per-channel power RMS."""
+    if len(left) != len(right):
+        raise ValueError("left/right channels must be the same length")
+    peak = max(_peak(left), _peak(right))
+    return {
+        "duration_sec": round(len(left) / rate, 6),
+        "peak": round(peak, 6),
+        "rms": round(math.sqrt((rms(left) ** 2 + rms(right) ** 2) / 2.0), 6),
+        "db_peak": round(20.0 * math.log10(max(peak, 1e-12)), 2),
     }
 
 
@@ -282,18 +297,14 @@ def shepard_risset(
     return normalize_peak(out, ceiling=0.89)
 
 
-def whoosh(
-    duration: float = 0.6,
-    rate: int = RATE,
-    intensity: float = 1.0,
-    sweep_hz: tuple[float, float] = (300.0, 4200.0),
+def _whoosh_channel(
+    duration: float,
+    rate: int,
+    intensity: float,
+    sweep_hz: tuple[float, float],
+    seed: int,
 ) -> list[float]:
-    """Mono band-passed noise swell with a sine amplitude envelope.
-
-    Implemented with a one-pole band approximation (difference of two one-poles)
-    so there is no SciPy/FFT dependency. The amplitude follows a sine swell, and
-    the output can be panned by the caller or the writer.
-    """
+    """One deterministic band-passed noise swell (mono)."""
     duration = max(0.05, float(duration))
     intensity = _clamp01(float(intensity))
     n = int(duration * rate)
@@ -306,7 +317,7 @@ def whoosh(
     alpha_hi = math.exp(-2.0 * math.pi * sweep_hz[1] / rate)
     lo = 0.0
     hi = 0.0
-    rng_state = 0x5EED
+    rng_state = seed
     for i in range(n):
         # Deterministic xorshift noise (no random module state).
         rng_state ^= rng_state << 13
@@ -320,6 +331,44 @@ def whoosh(
         swell = math.sin(math.pi * min(1.0, max(0.0, u))) ** 1.5
         out[i] = band * swell * 0.9 * intensity
     return normalize_peak(out, ceiling=0.85)
+
+
+def whoosh(
+    duration: float = 0.6,
+    rate: int = RATE,
+    intensity: float = 1.0,
+    sweep_hz: tuple[float, float] = (300.0, 4200.0),
+) -> list[float]:
+    """Mono band-passed noise swell with a sine amplitude envelope.
+
+    Implemented with a one-pole band approximation (difference of two one-poles)
+    so there is no SciPy/FFT dependency. The amplitude follows a sine swell, and
+    the output can be panned by the caller or the writer.
+    """
+    return _whoosh_channel(duration, rate, intensity, sweep_hz, 0x5EED)
+
+
+def whoosh_stereo(
+    duration: float = 0.6,
+    rate: int = RATE,
+    intensity: float = 1.0,
+    sweep_hz: tuple[float, float] = (300.0, 4200.0),
+) -> tuple[list[float], list[float]]:
+    """Stereo-panned whoosh: two independent band swells for width.
+
+    The right channel uses a slightly different sweep and seed, so the pair reads
+    as a wide whip instead of a delayed mono copy. Both channels are normalized
+    to 0.85 peak.
+    """
+    left = _whoosh_channel(duration, rate, intensity, sweep_hz, 0x5EED)
+    right = _whoosh_channel(
+        duration,
+        rate,
+        intensity,
+        (sweep_hz[0] * 0.92, sweep_hz[1] * 1.05),
+        0x5EED1,
+    )
+    return left, right
 
 
 def pop(
@@ -457,9 +506,16 @@ def render_sfx_pack(
         raise ValueError(f"unknown sfx names: {unknown}")
     entries: list[dict[str, Any]] = []
     for name in sorted(selected):
-        samples = synth_procedural(name, rate=rate)
-        path = write_wav_mono(out / f"{name}.wav", samples, rate=rate)
-        info = analyze_samples(samples, rate)
+        if name == "whoosh":
+            left, right = whoosh_stereo(rate=rate)
+            path = write_wav_stereo(out / f"{name}.wav", left, right, rate=rate)
+            info = analyze_stereo(left, right, rate=rate)
+            channel = "stereo"
+        else:
+            samples = synth_procedural(name, rate=rate)
+            path = write_wav_mono(out / f"{name}.wav", samples, rate=rate)
+            info = analyze_samples(samples, rate)
+            channel = "mono"
         entries.append(
             {
                 "name": name,
@@ -467,9 +523,16 @@ def render_sfx_pack(
                 "duration_sec": info["duration_sec"],
                 "peak": info["peak"],
                 "rms": info["rms"],
+                "channel": channel,
             }
         )
-    manifest = {"sample_rate": rate, "channel": "mono", "bit_depth": 16, "sfx": entries}
+    channels = {entry["channel"] for entry in entries}
+    manifest = {
+        "sample_rate": rate,
+        "channel": "mixed" if "stereo" in channels else "mono",
+        "bit_depth": 16,
+        "sfx": entries,
+    }
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )

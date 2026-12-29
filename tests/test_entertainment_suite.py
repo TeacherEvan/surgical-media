@@ -27,6 +27,7 @@ import math
 import re
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import pytest
@@ -162,6 +163,24 @@ def test_sfx_pack_is_deterministic_and_writable(tmp_path: Path) -> None:
         assert rate == fx.RATE
         assert len(samples) == int(entry["duration_sec"] * rate)
         assert fx._peak(samples) <= 1.0 + 1e-6
+
+
+def test_whoosh_pack_entry_is_stereo_panned(tmp_path: Path) -> None:
+    import entertainment_fx as fx
+
+    manifest = fx.render_sfx_pack(tmp_path)
+    entry = next(e for e in manifest["sfx"] if e["name"] == "whoosh")
+    assert entry["channel"] == "stereo"
+    assert entry["peak"] > 0.8
+    assert manifest["channel"] == "mixed"
+    with wave.open(str(tmp_path / entry["file"]), "rb") as wf:
+        assert wf.getnchannels() == 2
+        assert wf.getframerate() == fx.RATE
+        assert wf.getnframes() == int(entry["duration_sec"] * fx.RATE)
+    left, right = fx.whoosh_stereo(0.6)
+    assert len(left) == len(right)
+    assert fx._peak(left) > 0.0
+    assert fx._peak(right) > 0.0
 
 
 def test_sub_drop_has_strong_upper_harmonics_for_phone_speakers() -> None:
