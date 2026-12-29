@@ -37,6 +37,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+__all__ = [
+    "PRESET_SPECS",
+    "Finding",
+    "GateReport",
+    "evaluate",
+    "format_markdown",
+]
+
 import entertainment_fx as fx
 
 BLOCK_SCORE = 60.0
@@ -597,3 +605,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
+
+
+# ---------------------------------------------------------------------------
+# v3.3 compatibility re-exports
+# ---------------------------------------------------------------------------
+# The v3.3 blueprint and its regression suite expect a script/storyboard-aware
+# six-dimension gate. That implementation lives alongside this file and is
+# re-exported here without changing the canonical storyboard-tension API.
+from entertainment_v33_gate import (
+    PRESET_SPECS,
+    Finding,
+    GateReport,
+    evaluate,
+    format_markdown,
+)

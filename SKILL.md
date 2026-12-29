@@ -1,7 +1,7 @@
 ---
 name: surgical-media
 description: "Use when building YouTube, TikTok or Reels social video."
-version: 3.6.0
+version: 3.6.1
 author: "TeacherEvan, Hermes Agent"
 license: MIT
 platforms: [linux, macos]
@@ -13,7 +13,7 @@ metadata:
     related_skills: [video-production-pipeline, surgical-investigation, surgical-orchestration, surgical-audit]
 ---
 
-# Surgical Media (v3.6.0) — Image-First Social Video Pipeline
+# Surgical Media (v3.6.1) — Image-First Social Video Pipeline
 
 Deterministic, monetization-safe path from a topic prompt to a verified MP4.
 **The subject must be on screen.** Every capability ships as tested code (`tests/`).

@@ -1,11 +1,14 @@
-# Entertainment Director Playbook — cinema physics & retention (v3.6.0)
+# Entertainment Director Playbook — cinema physics & retention (v3.6.1)
 
 This playbook covers the optional entertainment layer added in v3.6.0: a
 prompt-to-blueprint director, a tension/eye-trace gate, and a pure-stdlib sound
 design toolkit. It is a **blueprint compiler**, not a research or VO engine.
 Narration comes from a fixed template bank; replace it with final, researched
 voice before production. The storyboard stays image-first and expects licensed
-plates through the normal asset-wiring path.
+plates through the normal asset-wiring path. This edition also backs the
+additive v3.3 compatibility layer (`scripts/entertainment_v33_gate.py` /
+`scripts/entertainment_v33_director.py`); the v3.6 storyboard-tension gate
+remains canonical for board-only audits.
 
 ## Quick start
 
