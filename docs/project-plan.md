@@ -1,6 +1,6 @@
 # Surgical Media — Project Plan & Task Status
 
-**Version:** 3.5.0 · **Updated:** 2026-12-26 · **Owner:** Evan (TeacherEvan), agent-assisted
+**Version:** 3.6.0 · **Updated:** 2026-12-29 · **Owner:** Evan (TeacherEvan), agent-assisted
 **Contract:** code + `tests/` are the contract; this plan is the living map. Verification is local-first — `bash scripts/ci_gates.sh` green *is* the quality bar ([ADR 0002](adr/0002-local-first-verification.md)).
 
 Docs entrypoint: [`docs/index.md`](index.md) · Human manual: [`README.md`](../README.md) · Agent manifest: [`SKILL.md`](../SKILL.md) · Agent rules: [`AGENTS.md`](../AGENTS.md) · Release history: [`CHANGELOG.md`](../CHANGELOG.md)
@@ -28,7 +28,7 @@ motion-tracked HUD — Blender-optional, stdlib software renderer always availab
 | 2D render | `scripts/render_engine.py`, `scripts/canvas.py`, `scripts/camera.py`, `scripts/elements/`, `scripts/rig.py`, `scripts/easings.py` | RGB end-to-end, 2x SSAA floor, bloom pyramid, safe zones |
 | 3D backends | `scripts/scene_router.py`, `scripts/software_3d_projection.py`, `scripts/hybrid_compositor.py`, `scripts/layout_solver.py`, `scripts/blender_runner.py`, `scripts/threejs_bridge.py`, `scripts/threejs/` | Routing + capability probes; stdlib 4×4 look-at/Painter's sort; SAT-solved HUD cards; optional headless Three.js WebGL PBR bake (Node ≥22 CDP) and optional Blender bake, both with software fallback |
 | Imagery | `scripts/fetch_assets.py`, `scripts/media_harvester.py`, `scripts/blender_plate.py` | Open-licensed photos (allowlist `by`/`by-sa`/`cc0`/`pdm`), face-centered real-person portraits with safe-zone credit badges, optional Workbench plates |
-| QC | `scripts/qc_gate.py`, `scripts/verify_output.py`, `scripts/ci_gates.sh` | yuv420p/H.264 high 4.2/+faststart, measured ebur128 −14 LUFS / −1 dBTP, dead-air gate, dual safe-zone audit overlays, ≤150 ms A/V drift; 13 local gates |
+| QC | `scripts/qc_gate.py`, `scripts/verify_output.py`, `scripts/ci_gates.sh` | yuv420p/H.264 high 4.2/+faststart, measured ebur128 −14 LUFS / −1 dBTP, dead-air gate, dual safe-zone audit overlays, ≤150 ms A/V drift; 14 local gates |
 | Docs | `references/`, `docs/adr/`, this plan | Element catalog + 3D backend specs in [`references/storyboard-guide.md`](../references/storyboard-guide.md) |
 
 Examples: [`examples/tri_archetype_storyboard.json`](../examples/tri_archetype_storyboard.json) (generated — regenerate via `scripts/build_demo.py`, never hand-edit) · [`examples/hybrid_3d_storyboard.json`](../examples/hybrid_3d_storyboard.json) (hand-written 3D HUD showcase).
@@ -58,9 +58,19 @@ face-detection accelerator, never a dependency, and no second timeline file is i
 | :--- | :--- |
 | Local Kokoro-82M voice engine (`af_heart` default, phoneme-weighted spans) + beat-to-image relevance gate | `scripts/kokoro_voice.py`, `scripts/setup_kokoro.sh`, `scripts/relevance_gate.py`, `pipeline_preflight.py --manifest` |
 | Narration ↔ visual beat sync (`start_sec` per plate, mention anchors, short on-screen credits) + true cross-dissolve & beat-relative Ken Burns | `scripts/narration_visual_sync.py`, `scripts/elements/media.py`, `scripts/elements/_shared.py` |
-| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (935 tests green, 13/13 gates) |
+| Production delivery gate (`production_check.py`), platform parity, yt-dlp sourcing, 9 scene transitions, 2026-12-26 surgical audit remediation | `scripts/production_check.py`, `scripts/render_engine.py`, `scripts/storyboard.py`, `docs/audits/surgical-media-surgical-audit-2026-12-26.md`, `tests/` (967 tests green — 960 passed, 7 skipped — 14/14 gates) |
 
-## 3b. v3.2.0 wave — image-first (completed 2026-11-23)
+## 3b. v3.6.0 — entertainment & cinema-physics pass (completed 2026-12-29)
+
+| Item | Evidence |
+| :--- | :--- |
+| Pure-stdlib sound design: phone-ready sub drops, 6-octave Shepard–Risset riser, whooshes/pops/ticks/chimes/vinyl stops, deterministic SFX pack | `scripts/entertainment_fx.py`, `tests/test_entertainment_suite.py` |
+| Eye-trace continuity solver (10% diagonal, clamp, 25% block) and J/L-cut EDL compiler | `scripts/entertainment_fx.py`, suite tests |
+| Sawtooth tension curve, flatline zones, whiplash, score/exit codes, JSON report | `scripts/entertainment_gate.py` |
+| Prompt-to-blueprint director: retention anchor, five levers, tonal arc, schema-valid script/storyboard, EDL, kinetic ASS, treatment, self-gate, optional SFX pack | `scripts/entertainment_director.py` |
+| Optional focal anchors on storyboards; 15 new tests; director smoke added as gate 14/14; playbook + SKILL/README/AGENTS/CHANGELOG v3.6.0 | `schemas/storyboard.schema.json`, `tests/test_entertainment_suite.py`, `scripts/ci_gates.sh`, `references/entertainment-director-playbook.md` |
+
+## 3c. v3.2.0 wave — image-first (completed 2026-11-23)
 
 Root cause fixed: `fetch_assets.py` downloaded licensed photos but nothing ever
 wired them into the storyboard; `tts_align.DEFAULT_ELEMENTS` stamped the same
@@ -166,7 +176,7 @@ The full list lives in [`AGENTS.md`](../AGENTS.md) → "Hard-won invariants" and
 ## 5. Verification contract
 
 ```bash
-bash scripts/ci_gates.sh   # 13 gates: boards → ruff → format → mypy --strict → 951 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → conform.py
+bash scripts/ci_gates.sh   # 14 gates: boards → ruff → format → mypy --strict → 967 tests → metaschema → example-vs-schema → thumbnails (2D + photo + hybrid + Three.js) → draft render + ffprobe QC → style_lint (report) → production-job examples → qc_gate (ebur128/dead-air/safe-zone) → entertainment director smoke → conform.py
 ```
 
 Single gate detail and the local-first decision: [ADR 0002](adr/0002-local-first-verification.md). Test counts quoted in docs must match the current suite run (constant-sweep rule in the documentation-maintenance workflow).
