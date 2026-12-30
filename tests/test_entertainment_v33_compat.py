@@ -52,6 +52,10 @@ def test_director_compiles_ship_ready_blueprint(
     assert written["edl"].exists()
     assert written["captions"].exists()
     assert "[Events]" in written["captions"].read_text(encoding="utf-8")
+    assert written["gate_report"].exists()
+    persisted = json.loads(written["gate_report"].read_text(encoding="utf-8"))
+    assert persisted["verdict"] == "SHIP"
+    assert persisted["exit_code"] == 0
 
     report = gate.evaluate(
         script_path=written["script"],

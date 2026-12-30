@@ -600,6 +600,18 @@ def write_production_bundle(
         fx.synthesize_sfx_pack_stdlib(sfx_dir)
         paths["sfx_dir"] = sfx_dir
 
+    # Persist the self-gate so the bundle is reproducible without rerunning the
+    # director; `main` re-evaluates for the console summary/exit code.
+    report = gate.evaluate(
+        script_path=script_p,
+        storyboard_path=board_p,
+        video_path=None,
+        preset=str(meta["preset"]),
+    )
+    report_p = out_dir / "gate_report.json"
+    report_p.write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
+    paths["gate_report"] = report_p
+
     return paths
 
 
